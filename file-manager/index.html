@@ -95,6 +95,10 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 .pane.gridmode .head{display:flex;gap:18px}
 .pane.gridmode .head .r{justify-content:flex-start}
 .pane.gridmode .head .ty{display:flex!important}
+.tile .thumb{position:relative}
+.tile .thumb.vid:has(img)::after{content:"▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:14px;padding-left:2px;pointer-events:none}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+.acts button{font-size:12px;padding:3px 10px}
 .zoom{display:none;width:90px;height:14px;padding:0;border:none;background:none;accent-color:var(--accent);align-self:center}
 .pane.gridmode .zoom{display:block}
 .empty{display:none;padding:50px 20px;text-align:center;color:var(--muted)}
@@ -164,6 +168,11 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
       <button class="icon viewBtn" title="Вигляд: список / іконки (Ctrl/Cmd+1, 2)">▦</button>
       <input class="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
       <button class="icon newDir" title="Нова папка">＋</button>
+    </div>
+    <div class="acts">
+      <button class="aZip" title="Стиснути вибране в .zip">Архівувати</button>
+      <button class="aUnzip" title="Розпакувати вибраний архів у нову папку">Розпакувати</button>
+      <button class="aCalc" title="Порахувати розмір вибраних папок (або всіх папок, якщо нічого не вибрано)">Σ Розрахувати розмір</button>
     </div>
     <div class="bar2">
       <div class="maskWrap">
@@ -252,12 +261,19 @@ function makeMock() {
   D("/Users/demo/Pictures", [["Відпустка", "d", 0, 150], ["logo.svg", "f", 6400, 50], ["photo.png", "f", 1800000, 22], ["banner.png", "f", 640000, 22]]);
   D("/Users/demo/Pictures/Відпустка", Array.from({ length: 12 }, (_, i) => ["IMG_" + String(1001 + i) + ".jpg", "f", 2000000 + i * 91000, 150]));
   D("/Users/demo/Music", [["track01.mp3", "f", 6200000, 300], ["track02.mp3", "f", 5800000, 300], ["podcast.m4a", "f", 41000000, 12]]);
-  D("/Users/demo/Movies", [["clip.mp4", "f", 240000000, 70], ["film.mkv", "f", 2100000000, 200]]);
+  D("/Users/demo/Movies", [["clip.mp4", "f", 24000000, 70], ["screen.webm", "f", 9000000, 5], ["film.mkv", "f", 2100000000, 200]]);
   D("/Users/demo/.config", [["settings.json", "f", 800, 3]]);
   const find = (p) => { const i = p.lastIndexOf("/"); const par = i === 0 ? "/" : p.slice(0, i); return (T[par] || []).find((e) => e.name === p.slice(i + 1)); };
   const strip = ({ _s, _m, ...r }) => r;
   const ro = () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); };
   const SAMPLE = { json: '{\n  "name": "demo",\n  "version": "1.0.0",\n  "scripts": { "build": "vite build" }\n}\n', js: "export function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));\n", md: "# Демо\n\nЦе приклад **Markdown**-файлу.\n\n- перший пункт\n- другий пункт\n", txt: "Купити хліб, молоко та каву.\nЗустріч о 15:00.\n" };
+  let demoVid = null;
+  async function demoVideo() {
+    if (demoVid) return demoVid; const c = document.createElement("canvas"); c.width = 320; c.height = 200; const g = c.getContext("2d"); const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm" }); const parts = []; rec.ondataavailable = (ev) => parts.push(ev.data);
+    const stop = new Promise((r) => (rec.onstop = r)); rec.start(); const t0 = performance.now();
+    await new Promise((r) => { const f = () => { const t = performance.now() - t0; g.fillStyle = `hsl(${(t / 4) % 360},65%,45%)`; g.fillRect(0, 0, 320, 200); g.fillStyle = "#fff"; g.font = "bold 28px system-ui"; g.fillText("DEMO VIDEO", 60, 110); g.beginPath(); g.arc(160 + 60 * Math.sin(t / 150), 150, 12, 0, 7); g.fill(); t < 800 ? requestAnimationFrame(f) : r(); }; f(); });
+    rec.stop(); await stop; demoVid = new Uint8Array(await new Blob(parts, { type: "video/webm" }).arrayBuffer()); return demoVid;
+  }
   async function demoImage(name) {
     const c = document.createElement("canvas"); c.width = 900; c.height = 560; const g = c.getContext("2d"); let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
     const gr = g.createLinearGradient(0, 0, 900, 560); gr.addColorStop(0, `hsl(${h},70%,55%)`); gr.addColorStop(1, `hsl(${(h + 70) % 360},70%,30%)`); g.fillStyle = gr; g.fillRect(0, 0, 900, 560);
@@ -271,6 +287,7 @@ function makeMock() {
     readFile: async (p, enc) => {
       const e = find(p); if (!e) throw new Error("ENOENT: " + p); const ext = e.name.split(".").pop().toLowerCase();
       if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].includes(ext)) return demoImage(e.name);
+      if (["mp4", "webm", "mov"].includes(ext)) return demoVideo();
       if (SAMPLE[ext] || ["css", "html", "py"].includes(ext)) { const s = SAMPLE[ext] || "/* демо */\nbody { margin: 0 }\n"; return enc ? s : new TextEncoder().encode(s); }
       throw new Error("ENOTSUP: немає попереднього перегляду в демо");
     },
@@ -339,10 +356,12 @@ function icon(e, cls = "ico") {
   const cat = catOf(e); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls);
   if (e.isDir) s.innerHTML = '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2H19.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="var(--folder)"/>';
   else { const col = cat === "other" ? "--f-other" : CATS[cat].color; s.innerHTML = `<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="var(${col})" stroke-width="1.7"/><path d="M14 3v5h5" fill="none" stroke="var(${col})" stroke-width="1.7"/>`; }
+  if (cat === "video" && !e.isDir) s.innerHTML += '<path d="M10 11.2v5.6l4.6-2.8z" fill="var(--f-vid)"/>';
   return s;
 }
 
 /* ---------- панелі ---------- */
+const DIRSIZE = new Map();
 const panes = []; let A = null; let split = false;
 const S = { clip: null, drag: null };
 const saveKey = (id) => "fm-pane" + id;
@@ -401,18 +420,40 @@ function highlight(P, el, text) {
 }
 const LIMIT = 3000;
 /* мініатюри зображень */
-const THUMBS = new Map(), THUMB_JOBS = new Map(), THUMB_EXT = new Set("png jpg jpeg gif webp bmp svg avif ico".split(" ")); let thumbActive = 0; const thumbWait = [];
+const THUMBS = new Map(), THUMB_JOBS = new Map(), VIDEO_EXT = new Set("mp4 m4v mov webm mkv avi ogv".split(" ")), THUMB_EXT = new Set("png jpg jpeg gif webp bmp svg avif ico mp4 m4v mov webm mkv avi ogv".split(" ")); let thumbActive = 0; const thumbWait = [];
+const canvasUrl = async (c) => { const blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.8)); return blob ? URL.createObjectURL(blob) : null; };
+async function imageThumb(e) {
+  let src = null;
+  try {
+    if (e.stat && e.size > 15e6) return null; const u8 = await fs.readFile(e.path); src = URL.createObjectURL(new Blob([u8], { type: "image/" + (e.ext === "svg" ? "svg+xml" : e.ext === "jpg" ? "jpeg" : e.ext) }));
+    const im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, 280 / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((im.naturalWidth || 280) * k)); c.height = Math.max(1, Math.round((im.naturalHeight || 280) * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    return await canvasUrl(c);
+  } catch { return null; } finally { if (src) URL.revokeObjectURL(src); }
+}
+const waitEv = (el, ev, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout")), ms); el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); rej(new Error("decode")); }, { once: true }); });
+const VMIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo", ogv: "video/ogg" };
+async function videoThumb(e) {
+  if (osPlatform === "darwin" && !DEMO && ["mp4", "m4v", "mov"].includes(e.ext)) {   // системний генератор мініатюр macOS
+    try {
+      const tmp = join(norm(await desktop.os.tmpdir()), "fm-thumbs"); await fs.mkdir(tmp, { recursive: true });
+      await run("qlmanage", ["-t", "-s", "280", "-o", tmp, e.path]); const out = join(tmp, baseOf(e.path) + ".png"); const u8 = await fs.readFile(out); fs.rm(out, { force: true }).catch(() => {});
+      return URL.createObjectURL(new Blob([u8], { type: "image/png" }));
+    } catch {}
+  }
+  let src = null;
+  try {   // кадр із самого відео (до 120 МБ)
+    if (e.stat && e.size > 120e6) return null; const u8 = await fs.readFile(e.path); src = URL.createObjectURL(new Blob([u8], { type: VMIME[e.ext] || "video/mp4" }));
+    const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.playsInline = true; v.src = src; await waitEv(v, "loadeddata", 8000);
+    const t = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration * 0.1, 5) : 0; if (t > 0) { v.currentTime = t; await waitEv(v, "seeked", 8000); }
+    const k = Math.min(1, 280 / Math.max(v.videoWidth || 1, v.videoHeight || 1)); const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
+    if (!v.videoWidth) return null; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); return await canvasUrl(c);
+  } catch { return null; } finally { if (src) URL.revokeObjectURL(src); }
+}
 function thumbFor(e) {
   if (THUMBS.has(e.path)) return Promise.resolve(THUMBS.get(e.path)); if (THUMB_JOBS.has(e.path)) return THUMB_JOBS.get(e.path);
   const job = new Promise((resolve) => { thumbWait.push(async () => {
-    let url = null, src = null;
-    try {
-      if (e.stat && e.size > 15e6) throw 0; const u8 = await fs.readFile(e.path); src = URL.createObjectURL(new Blob([u8], { type: "image/" + (e.ext === "svg" ? "svg+xml" : e.ext === "jpg" ? "jpeg" : e.ext) }));
-      const im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, 280 / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
-      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((im.naturalWidth || 280) * k)); c.height = Math.max(1, Math.round((im.naturalHeight || 280) * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-      const blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.8)); if (blob) url = URL.createObjectURL(blob);
-    } catch {}
-    if (src) URL.revokeObjectURL(src);
+    const url = await (VIDEO_EXT.has(e.ext) ? videoThumb(e) : imageThumb(e));
     if (url) { THUMBS.set(e.path, url); if (THUMBS.size > 700) { const k = THUMBS.keys().next().value; URL.revokeObjectURL(THUMBS.get(k)); THUMBS.delete(k); } }
     THUMB_JOBS.delete(e.path); resolve(url);
   }); pumpThumbs(); });
@@ -427,16 +468,16 @@ function render(P) {
   P.q(".viewBtn").textContent = grid ? "☰" : "▦"; P.q(".zoom").value = P.tile;
   P.V.slice(0, LIMIT).forEach((e, i) => {
     const r = document.createElement("div"); r.className = "row"; r.dataset.i = i; r.draggable = true; if (e.name[0] === ".") r.classList.add("hid");
-    r.title = e.name + (e.stat ? (e.isDir ? "" : "\n" + fmtSize(e.size)) + "\n" + fmtDate(e.mtime) : "");
+    r.title = e.name + (e.stat ? (e.isDir && !e.calc ? "" : "\n" + fmtSize(e.size)) + "\n" + fmtDate(e.mtime) : "");
     if (grid) {
       r.classList.add("tile"); const th = document.createElement("div"); th.className = "thumb"; th.append(icon(e));
-      const tn = document.createElement("div"); tn.className = "tn"; highlight(P, tn, e.name); r.append(th, tn);
+      const tn = document.createElement("div"); tn.className = "tn"; highlight(P, tn, e.name); r.append(th, tn); if (VIDEO_EXT.has(e.ext)) th.classList.add("vid");
       if (!e.isDir && THUMB_EXT.has(e.ext)) { const c = THUMBS.get(e.path); if (c) setThumb(th, c); else { r._th = th; r._e = e; P.io.observe(r); } }
     } else {
       const n = document.createElement("div"); n.className = "n"; n.append(icon(e));
       const t = document.createElement("span"); t.className = "t"; highlight(P, t, e.name); n.append(t);
       const sub = e.rel.includes("/") ? parentOf(e.rel) : ""; if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
-      const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? "—" : e.stat ? fmtSize(e.size) : "";
+      const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? (e.calc ? fmtSize(e.size) : "—") : e.stat ? fmtSize(e.size) : "";
       const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
       const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
       r.append(n, sz, dt, ty);
@@ -448,13 +489,13 @@ function render(P) {
   P.el.querySelectorAll(".head div").forEach((h) => { h.querySelector(".arr").textContent = h.dataset.k === P.sort.key ? (P.sort.dir > 0 ? "▲" : "▼") : ""; });
   paintSel(P); paintCut();
 }
-function paintSel(P) { P.rowEls.forEach((r, i) => r.classList.toggle("sel", P.sel.has(P.V[i].path))); status(P); }
+function paintSel(P) { P.rowEls.forEach((r, i) => r.classList.toggle("sel", P.sel.has(P.V[i].path))); status(P); updateActs(P); }
 function paintCut() { panes.forEach((P) => P.rowEls.forEach((r, i) => r.classList.toggle("cut", !!S.clip && S.clip.mode === "cut" && S.clip.paths.includes(P.V[i]?.path)))); }
 function status(P) {
   const total = P.entries.length;
   P.q(".stCount").textContent = `${P.V.length}${P.V.length !== total ? " з " + total : ""} елем.` + (P.V.length > LIMIT ? ` (показано ${LIMIT})` : "");
   const sel = P.V.filter((e) => P.sel.has(e.path));
-  P.q(".stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir ? 0 : e.size || 0), 0)) : "") : "";
+  P.q(".stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir || e.calc) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir && !e.calc ? 0 : e.size || 0), 0)) : "") : "";
   P.q(".stScan").textContent = P.scanning ? "Пошук… " + P.scanInfo : P.truncated ? "Результат обмежено — уточніть маску" : P.scanInfo;
 }
 function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), err ? 5000 : 2200); }
@@ -477,7 +518,7 @@ async function statBatch(P, list, tok, getTok) {
   const worker = async () => {
     while (i < list.length && getTok() === tok) {
       const e = list[i++];
-      try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; e.size = st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await fs.lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
+      try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; if (!e.calc) e.size = e.isDir ? 0 : st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await fs.lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
       e.stat = true; if (++since >= 400) { since = 0; render(P); }
     }
   };
@@ -489,7 +530,7 @@ async function load(P, path, opts = {}) {
   try { list = await fs.readdir(path); } catch (e) { toast("Не вдалося відкрити «" + path + "»: " + errMsg(e), true); P.q(".path").value = P.cwd; return false; }
   if (tok !== P.loadTok) return;
   if (opts.push !== false && path !== P.cwd) { P.hist = P.hist.slice(0, P.hi + 1); P.hist.push(path); P.hi = P.hist.length - 1; }
-  P.cwd = path; P.entries = list.map((d) => mkEntry(path, join(path, d.name), d)); P.sel = new Set(opts.select || []); P.last = -1; P.truncated = false; P.scanInfo = "";
+  P.cwd = path; P.entries = list.map((d) => { const e = mkEntry(path, join(path, d.name), d); if (e.isDir && DIRSIZE.has(e.path)) { e.calc = true; e.size = DIRSIZE.get(e.path); } return e; }); P.sel = new Set(opts.select || []); P.last = -1; P.truncated = false; P.scanInfo = "";
   P.q(".path").value = path; savePane(P); P.list.scrollTop = 0; navButtons(P); if (P === A) sidebarMark(); render(P);
   if (needScan(P)) { startScan(P); return; }
   await statBatch(P, P.entries, tok, () => P.loadTok); if (tok === P.loadTok) render(P);
@@ -569,7 +610,7 @@ async function transfer(mode, paths, dst) {
       names.push(target); n++;
     } catch (e) { toast(`«${baseOf(p)}»: ${errMsg(e)}`, true); }
   }
-  for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
+  DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
   if (n) toast((mode === "copy" ? "Скопійовано: " : "Переміщено: ") + n);
 }
 async function doPaste(P) { if (!S.clip) return; const c = S.clip; if (c.mode === "cut") S.clip = null; await transfer(c.mode === "cut" ? "move" : "copy", c.paths, P.cwd); paintCut(); }
@@ -591,10 +632,72 @@ async function doTrash(P) {
   const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… і ще ${s.length - 8}` : "");
   const ok = await ask({ title: s.length === 1 ? "Перемістити в кошик?" : `Перемістити в кошик (${s.length})?`, text: list + "\n\nЇх можна буде відновити з кошика.", ok: "У кошик", danger: true }); if (!ok) return;
   let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`«${e.name}»: ${errMsg(x)}`, true); } }
-  for (const Q of visiblePanes()) await reload(Q); if (n) toast("У кошику: " + n);
+  DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q); if (n) toast("У кошику: " + n);
 }
 const revealLabel = isWin ? "Показати у Провіднику" : osPlatform === "darwin" ? "Показати у Finder" : "Показати у папці";
 async function revealInFolder(P, e) { P.mask = ""; P.q(".mask").value = ""; P.q(".clearMask").style.display = "none"; P.types.clear(); paintTypes(P); rebuildMask(P); await load(P, parentOf(e.path), { select: [e.path] }); }
+
+/* ---------- архівування та розрахунок розміру ---------- */
+const ARC_EXT = new Set("zip tar gz tgz bz2 xz 7z rar".split(" "));
+function run(cmd, args, opts) {
+  return new Promise((res, rej) => {
+    if (!desktop?.childProcess) return rej(new Error("ENOSYS: запуск програм недоступний"));
+    const c = desktop.childProcess.spawn(cmd, args, opts); let err = "", done = false;
+    const fin = (ok, v) => { if (done) return; done = true; ok ? res(v) : rej(v); };
+    c.stderr.on("data", (d) => { err += d; }); c.stdout.on("data", () => {});
+    c.on("error", (x) => fin(false, new Error(/ENOENT/.test(String(x?.message)) ? `Не знайдено програму «${cmd}»` : errMsg(x))));
+    c.on("close", (code) => (code === 0 ? fin(true) : fin(false, new Error(err.trim().split("\n").slice(-2).join(" ") || "код " + code))));
+  });
+}
+function updateActs(P) {
+  const s = selected(P);
+  P.q(".aZip").disabled = !s.length; P.q(".aUnzip").disabled = !s.some((e) => !e.isDir && ARC_EXT.has(e.ext));
+  P.q(".aCalc").disabled = !(s.some((e) => e.isDir) || (!s.length && P.V.some((e) => e.isDir)));
+}
+const busyOn = (P, msg) => { P.busy = true; P.q(".stScan").textContent = msg; };
+const busyOff = (P) => { P.busy = false; status(P); };
+async function doArchive(P) {
+  const s = selected(P); if (!s.length || demoGuard() || P.busy) return;
+  const base = s.length === 1 ? s[0].name : "Архів"; const out = await uniqueIn(P.cwd, base + ".zip"); const outName = baseOf(out); const names = s.map((e) => e.rel);
+  busyOn(P, "Архівування…");
+  try {
+    if (isWin) await run("tar", ["-a", "-c", "-f", outName, ...names], { cwd: P.cwd }); else await run("zip", ["-r", "-q", outName, "--", ...names], { cwd: P.cwd });
+    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? [out] : undefined); toast("Створено архів: " + outName);
+  } catch (x) { toast("Не вдалося заархівувати: " + errMsg(x), true); } finally { busyOff(P); }
+}
+async function doUnarchive(P) {
+  const s = selected(P).filter((e) => !e.isDir && ARC_EXT.has(e.ext)); if (!s.length || demoGuard() || P.busy) return; const made = [];
+  busyOn(P, "Розпакування…");
+  try {
+    for (const e of s) {
+      const stem = e.name.replace(/\.(tar\.(gz|bz2|xz)|[^.]+)$/i, "") || e.name; const dest = await uniqueIn(parentOf(e.path), stem); await fs.mkdir(dest, { recursive: true });
+      if (e.ext === "zip") { if (osPlatform === "darwin") await run("ditto", ["-x", "-k", e.path, dest]); else if (isWin) await run("tar", ["-xf", e.path, "-C", dest]); else await run("unzip", ["-q", e.path, "-d", dest]); }
+      else await run("tar", ["-xf", e.path, "-C", dest]);
+      made.push(dest);
+    }
+    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? made : undefined); toast("Розпаковано: " + made.length);
+  } catch (x) { toast("Не вдалося розпакувати: " + errMsg(x), true); } finally { busyOff(P); }
+}
+async function walkSize(root) {
+  let total = 0; const stack = [root];
+  while (stack.length) {
+    const d = stack.pop(); let list; try { list = await fs.readdir(d); } catch { continue; }
+    const files = []; for (const x of list) { if (x.isDirectory && !x.isSymbolicLink) stack.push(join(d, x.name)); else files.push(join(d, x.name)); }
+    for (let i = 0; i < files.length; i += 32) total += (await Promise.all(files.slice(i, i + 32).map((f) => fs.lstat(f).then((st) => (st.isFile ? st.size : 0), () => 0)))).reduce((a, b) => a + b, 0);
+  }
+  return total;
+}
+async function dirSize(path) {
+  if (!DEMO && !isWin) { try { const out = []; await new Promise((res, rej) => { const c = desktop.childProcess.spawn("du", ["-sk", "--", path]); c.stdout.on("data", (d) => out.push(d)); c.on("error", rej); c.on("close", (code) => (code === 0 ? res() : rej(new Error("du")))); }); const kb = parseInt(out.join(""), 10); if (isFinite(kb)) return kb * 1024; } catch {} }
+  return walkSize(path);
+}
+async function doCalc(P) {
+  if (P.busy) return; let t = selected(P).filter((e) => e.isDir); if (!t.length && !selected(P).length) t = P.V.filter((e) => e.isDir).slice(0, 300); if (!t.length) return;
+  busyOn(P, `Рахую розмір… 0/${t.length}`); let n = 0, sum = 0; let i = 0;
+  const worker = async () => { while (i < t.length) { const e = t[i++]; try { const b = await dirSize(e.path); e.size = b; e.calc = true; DIRSIZE.set(e.path, b); sum += b; } catch {} P.q(".stScan").textContent = `Рахую розмір… ${++n}/${t.length}`; render(P); } };
+  try { await Promise.all(Array.from({ length: Math.min(3, t.length) }, worker)); } finally { busyOff(P); }
+  toast(t.length === 1 ? `${t[0].name}: ${fmtSize(t[0].size)}` : `Папок: ${t.length} · разом ${fmtSize(sum)}`);
+}
 
 /* ---------- Quick Look ---------- */
 const QL = { open: false, tok: 0, url: null, path: null };
@@ -663,9 +766,10 @@ function wirePane(P) {
   const q = P.q, list = P.list;
   q(".back").onclick = () => goBack(P); q(".fwd").onclick = () => goFwd(P); q(".up").onclick = () => goUp(P);
   P.io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { const r = en.target; P.io.unobserve(r); thumbFor(r._e).then((u) => { if (u && r.isConnected) setThumb(r._th, u); }); } }, { root: list, rootMargin: "200px" });
+  q(".aZip").onclick = () => doArchive(P); q(".aUnzip").onclick = () => doUnarchive(P); q(".aCalc").onclick = () => doCalc(P);
   q(".viewBtn").onclick = () => { P.mode = P.mode === "grid" ? "list" : "grid"; savePane(P); render(P); };
   q(".zoom").oninput = () => { P.tile = +q(".zoom").value; list.style.setProperty("--tile", P.tile + "px"); }; q(".zoom").onchange = () => savePane(P);
-  q(".refresh").onclick = () => { for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; q(".newDir").onclick = () => doNewDir(P);
+  q(".refresh").onclick = () => { DIRSIZE.clear(); for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; q(".newDir").onclick = () => doNewDir(P);
   q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => ok !== false && list.focus()); } if (e.key === "Escape") { q(".path").value = P.cwd; list.focus(); } };
   P.el.addEventListener("mousedown", () => { if (A !== P) setActive(P); }, true);
   P.el.querySelectorAll(".head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; P.sort = { key: k, dir: P.sort.key === k ? -P.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; savePane(P); render(P); }));
@@ -699,6 +803,9 @@ function wirePane(P) {
     if (one) items.push({ label: one.isDir ? "Відкрити папку" : "Відкрити", click: () => openEntry(P, one) }, { label: "Швидкий перегляд", click: qlOpen }, { label: revealLabel, click: () => (P.rec && one.rel.includes("/") ? revealInFolder(P, one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
     if (s.length && split) items.push({ label: "Копіювати в іншу панель", click: () => toOther(P, "copy") }, { label: "Перемістити в іншу панель", click: () => toOther(P, "move") }, { type: "separator" });
     if (s.length) items.push({ label: "Копіювати", click: () => doCopy(P, "copy") }, { label: "Вирізати", click: () => doCopy(P, "cut") });
+    if (s.length) items.push({ label: "Архівувати", click: () => doArchive(P) });
+    if (s.some((e) => !e.isDir && ARC_EXT.has(e.ext))) items.push({ label: "Розпакувати", click: () => doUnarchive(P) });
+    if (s.some((e) => e.isDir)) items.push({ label: "Розрахувати розмір", click: () => doCalc(P) });
     items.push({ label: "Вставити", enabled: !!S.clip, click: () => doPaste(P) });
     if (one) items.push({ type: "separator" }, { label: "Перейменувати", click: () => doRename(P) }, { label: "Копіювати шлях", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Шлях скопійовано"), () => toast(one.path)) });
     if (s.length) items.push({ type: "separator" }, { label: "У кошик", click: () => doTrash(P) });
