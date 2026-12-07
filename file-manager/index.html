@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Файловий менеджер</title>
+<meta name="claude:search" content="Desktop file manager with a folder sidebar, sortable columns and powerful filtering. Search files by glob mask (*.png, IMG_??.jpg, *.{jpg,png}, !*thumb*), type chips, size and date filters, optionally through all subfolders. Copy, move, rename and trash files. Resembles Finder or Explorer; works as an installed desktop app, with a demo mode in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+:root{
+  --bg:#17181b; --panel:#1d1f23; --panel2:#23262b; --line:#2d3036; --text:#e6e7ea; --muted:#8c919b;
+  --accent:#5b9dff; --accent-bg:rgba(91,157,255,.18); --danger:#ff6b6b; --ok:#4cc38a;
+  --folder:#f0b95a; --f-img:#4cc38a; --f-doc:#5b9dff; --f-vid:#c084fc; --f-aud:#f472b6; --f-arc:#fb923c; --f-code:#22d3ee; --f-other:#8c919b;
+}
+@media (prefers-color-scheme: light){
+  :root{ --bg:#f6f6f7; --panel:#ffffff; --panel2:#efeff1; --line:#dcdde1; --text:#1c1d21; --muted:#6c717b;
+    --accent:#2d74e0; --accent-bg:rgba(45,116,224,.14); --danger:#d93636; --ok:#1f9d65; --folder:#e0a030; }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+button.icon{width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:15px;line-height:1}
+input,select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;outline:none;-webkit-user-select:text;user-select:text}
+input:focus,select:focus{border-color:var(--accent)}
+input.bad{border-color:var(--danger)}
+
+#top{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);-webkit-app-region:drag;app-region:drag}
+#top > *{-webkit-app-region:no-drag;app-region:no-drag}
+#top.mac{padding-left:80px}
+#path{flex:1;min-width:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+#bar2{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+#maskWrap{position:relative;flex:1}
+#mask{width:100%;padding-left:28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+#maskWrap svg{position:absolute;left:8px;top:8px;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none}
+#clearMask{position:absolute;right:4px;top:3px;border:none;background:none;color:var(--muted);display:none;padding:2px 6px}
+#bar3{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.chip{border-radius:999px;padding:3px 10px;font-size:12px}
+.sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+#bar3 label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:4px}
+#bar3 input.sz{width:78px}
+#help{display:none;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12px;line-height:1.7}
+#help code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
+#help .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:2px 24px}
+#demo{display:none;padding:6px 12px;background:rgba(240,185,90,.15);border-bottom:1px solid var(--folder);color:var(--text);font-size:12px;align-items:center;gap:10px}
+
+#main{flex:1;display:flex;min-height:0}
+#side{width:178px;border-right:1px solid var(--line);background:var(--panel);padding:10px 6px;overflow:auto;flex:none}
+#side h4{margin:8px 8px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.place{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place:hover{background:var(--panel2)}
+.place.cur{background:var(--accent-bg);color:var(--accent)}
+.place svg{flex:none}
+#content{flex:1;display:flex;flex-direction:column;min-width:0}
+#head,.row{display:grid;grid-template-columns:minmax(160px,1fr) 88px 140px 84px;align-items:center;column-gap:10px;padding:0 14px}
+#head{height:28px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;background:var(--panel)}
+#head div{cursor:pointer;display:flex;gap:4px;align-items:center;height:100%}
+#head div:hover{color:var(--text)}
+#head .r{justify-content:flex-end}
+#list{flex:1;overflow:auto;outline:none}
+.row{height:30px;cursor:default}
+.row.sel{background:var(--accent-bg)}
+.row.cut{opacity:.5}
+.row .n{display:flex;align-items:center;gap:8px;min-width:0}
+.row .n span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n span.p{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.row .c{color:var(--muted);font-size:12px;white-space:nowrap}
+.row .r{text-align:right}
+.row.hid .t{opacity:.55}
+.ico{width:18px;height:18px;flex:none}
+mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
+#empty{display:none;padding:60px 20px;text-align:center;color:var(--muted)}
+#status{display:flex;gap:16px;padding:5px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
+#status .sp{flex:1}
+#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;display:none;z-index:50;max-width:80%;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#toast.err{border-color:var(--danger)}
+#dlgBack{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:40}
+#dlg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(420px,90vw);box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#dlg h3{margin:0 0 8px;font-size:15px}
+#dlg p{margin:0 0 12px;color:var(--muted);white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
+#dlg input{width:100%;margin-bottom:12px}
+#dlg .btns{display:flex;justify-content:flex-end;gap:8px}
+#dlg button.ok{background:var(--accent);border-color:var(--accent);color:#fff}
+#dlg button.ok.danger{background:var(--danger);border-color:var(--danger)}
+#welcome{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:60;text-align:center;padding:24px}
+#welcome .box{max-width:420px}
+#welcome h2{margin:0 0 8px}
+#welcome p{color:var(--muted);margin:0 0 16px}
+#welcome button{padding:8px 16px;background:var(--accent);border-color:var(--accent);color:#fff}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <button class="icon" id="back" title="Назад (Alt+←)">←</button>
+  <button class="icon" id="fwd" title="Вперед (Alt+→)">→</button>
+  <button class="icon" id="up" title="Вгору (Backspace)">↑</button>
+  <button class="icon" id="refresh" title="Оновити">⟳</button>
+  <input id="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
+  <button id="newDir" title="Нова папка">+ Папка</button>
+</div>
+
+<div id="bar2">
+  <div id="maskWrap">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="mask" spellcheck="false" placeholder="Маска: *.png   IMG_??.jpg   *.{jpg,png}   звіт*   !*thumb*">
+    <button id="clearMask" title="Очистити (Esc)">✕</button>
+  </div>
+  <button id="cs" title="Враховувати регістр">Aa</button>
+  <button id="rec" title="Шукати в усіх вкладених папках">Усі підпапки</button>
+  <button class="icon" id="helpBtn" title="Як писати маски">?</button>
+</div>
+
+<div id="help">
+  <div class="grid">
+    <div><code>*</code> будь-які символи · <code>?</code> один символ</div>
+    <div><code>*.png</code> усі PNG · <code>IMG_????.jpg</code> IMG_ + 4 символи</div>
+    <div><code>*.{jpg,png,gif}</code> кілька розширень</div>
+    <div><code>[abc]</code> один із символів · <code>[0-9]</code> цифра</div>
+    <div><code>звіт</code> без * = містить «звіт» у назві</div>
+    <div><code>*.pdf *.docx</code> кілька масок через пробіл або <code>;</code> (АБО)</div>
+    <div><code>!*thumb*</code> виключити · <code>*.jpg !*thumb*</code></div>
+    <div><code>src/*.js</code> з «/» — маска діє на шлях (наприклад <code>src/*.js</code>), <code>**</code> — будь-яка глибина</div>
+  </div>
+</div>
+
+<div id="bar3">
+  <div id="types"></div>
+  <span class="sep"></span>
+  <label>Розмір від <input class="sz" id="smin" placeholder="напр. 1MB"> до <input class="sz" id="smax" placeholder="напр. 50MB"></label>
+  <label>Змінено
+    <select id="date">
+      <option value="0">будь-коли</option><option value="1">за добу</option><option value="7">за 7 днів</option>
+      <option value="30">за 30 днів</option><option value="365">за рік</option><option value="-365">старше року</option>
+    </select>
+  </label>
+  <span class="sep"></span>
+  <button id="hidden" class="chip" title="Показувати приховані файли">Приховані</button>
+  <button id="ff" class="chip on" title="Папки зверху">Папки зверху</button>
+  <button id="heavy" class="chip on" title="Пропускати node_modules, .git тощо під час пошуку в підпапках">Без node_modules/.git</button>
+  <button id="reset" class="chip">Скинути фільтри</button>
+</div>
+
+<div id="demo"><span>Демо-режим: умовні файли, лише перегляд. Для справжніх файлів встановіть як застосунок.</span><button id="installBtn" style="display:none">Встановити як застосунок</button></div>
+
+<div id="main">
+  <div id="side"></div>
+  <div id="content">
+    <div id="head">
+      <div data-k="name">Назва <b class="arr"></b></div>
+      <div data-k="size" class="r">Розмір <b class="arr"></b></div>
+      <div data-k="mtime">Змінено <b class="arr"></b></div>
+      <div data-k="type">Тип <b class="arr"></b></div>
+    </div>
+    <div id="list" tabindex="0"></div>
+    <div id="empty">Нічого не знайдено за цими фільтрами</div>
+    <div id="status"><span id="stCount"></span><span id="stSel"></span><span class="sp"></span><span id="stScan"></span></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Скасувати</button><button id="dOk" class="ok">OK</button></div></div></div>
+<div id="welcome"><div class="box"><h2>Файловий менеджер</h2><p id="wText"></p><button id="wBtn"></button></div></div>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const desktop = await claude.use("desktop").catch(() => null);
+
+/* ---------- файлова система: справжня або демо ---------- */
+const DEMO = !desktop?.fs;
+let fs, shell, osPlatform = "darwin", HOME = "/Users/demo";
+
+function makeMock() {
+  const T = {}; const day = 864e5, now = Date.now();
+  const D = (p, items) => { T[p] = items.map(([n, k, s, d]) => ({ name: n, isFile: k !== "d", isDirectory: k === "d", isSymbolicLink: false, _s: s || 0, _m: now - (d || 0) * day })); };
+  D("/", [["Users", "d"], ["Applications", "d"]]);
+  D("/Users", [["demo", "d"]]);
+  D("/Applications", [["Safari.app", "d"], ["Notes.app", "d"]]);
+  D("/Users/demo", [["Desktop", "d", 0, 2], ["Documents", "d", 0, 1], ["Downloads", "d", 0, 0], ["Pictures", "d", 0, 9], ["Music", "d", 0, 40], ["Movies", "d", 0, 60], [".config", "d", 0, 3], ["notes.txt", "f", 2300, 4], [".zshrc", "f", 1200, 120]]);
+  D("/Users/demo/Desktop", [["Знімок екрана 2026-12-01.png", "f", 912000, 6], ["todo.md", "f", 1400, 1]]);
+  D("/Users/demo/Documents", [["Звіт_2026.pdf", "f", 2400000, 12], ["Бюджет.xlsx", "f", 88000, 3], ["Договір_оренди.docx", "f", 54000, 80], ["Резюме.pdf", "f", 310000, 200], ["readme.md", "f", 3900, 15], ["Проєкт", "d", 0, 2], ["Архів 2024", "d", 0, 400]]);
+  D("/Users/demo/Documents/Проєкт", [["index.html", "f", 4200, 2], ["app.js", "f", 38000, 2], ["style.css", "f", 9100, 5], ["data.json", "f", 120000, 7], ["node_modules", "d", 0, 30], ["src", "d", 0, 2]]);
+  D("/Users/demo/Documents/Проєкт/node_modules", [["left-pad.js", "f", 900, 90], ["thumb.js", "f", 400, 90]]);
+  D("/Users/demo/Documents/Проєкт/src", [["main.js", "f", 12000, 2], ["util.js", "f", 5000, 3], ["main.test.js", "f", 2100, 3]]);
+  D("/Users/demo/Documents/Архів 2024", [["Звіт_2024.pdf", "f", 1900000, 420], ["Бюджет_2024.xlsx", "f", 64000, 430]]);
+  D("/Users/demo/Downloads", [["IMG_0412.jpg", "f", 3400000, 0], ["IMG_0413.jpg", "f", 3100000, 0], ["IMG_0413_thumb.jpg", "f", 24000, 0], ["IMG_0414.heic", "f", 2800000, 1], ["installer.dmg", "f", 184000000, 5], ["архів.zip", "f", 52000000, 8], ["презентація.pptx", "f", 7800000, 11], ["invoice_2026-03.pdf", "f", 120000, 270], ["invoice_2026-04.pdf", "f", 118000, 240], ["invoice_2026-11.pdf", "f", 131000, 20], ["setup.exe", "f", 9000000, 33]]);
+  D("/Users/demo/Pictures", [["Відпустка", "d", 0, 150], ["logo.svg", "f", 6400, 50], ["photo.png", "f", 1800000, 22], ["banner.png", "f", 640000, 22]]);
+  D("/Users/demo/Pictures/Відпустка", Array.from({ length: 12 }, (_, i) => ["IMG_" + String(1001 + i) + ".jpg", "f", 2000000 + i * 91000, 150]));
+  D("/Users/demo/Music", [["track01.mp3", "f", 6200000, 300], ["track02.mp3", "f", 5800000, 300], ["podcast.m4a", "f", 41000000, 12]]);
+  D("/Users/demo/Movies", [["clip.mp4", "f", 240000000, 70], ["film.mkv", "f", 2100000000, 200]]);
+  D("/Users/demo/.config", [["settings.json", "f", 800, 3]]);
+  const find = (p) => { const i = p.lastIndexOf("/"); const par = i === 0 ? "/" : p.slice(0, i); return (T[par] || []).find((e) => e.name === p.slice(i + 1)); };
+  const strip = ({ _s, _m, ...r }) => r;
+  const ro = () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); };
+  return {
+    readdir: async (p) => { if (!T[p]) throw new Error("ENOENT: " + p); return T[p].map(strip); },
+    stat: async (p) => { const e = p === "/" ? { isDirectory: true, isFile: false, _s: 0, _m: Date.now() } : find(p); if (!e) throw new Error("ENOENT: " + p); return { size: e._s, mtimeMs: e._m, isDirectory: !!e.isDirectory, isFile: !!e.isFile, isSymbolicLink: false }; },
+    exists: async (p) => p === "/" || !!find(p),
+    mkdir: ro, rename: ro, copyFile: ro, rm: ro, writeFile: ro,
+  };
+}
+
+if (DEMO) { fs = makeMock(); shell = { openPath: async () => { throw new Error("ENOSYS: у демо-режимі недоступно"); }, showItemInFolder: async () => {}, trashItem: async () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); } }; }
+else { fs = desktop.fs; shell = desktop.shell; osPlatform = await desktop.os.platform().catch(() => "darwin"); }
+fs.lstat = fs.lstat || fs.stat;
+const isWin = osPlatform === "win32";
+if (osPlatform === "darwin" && !DEMO) $("#top").classList.add("mac");
+
+/* ---------- утиліти ---------- */
+const norm = (p) => p.replace(/\\/g, "/");
+const join = (a, b) => (a.endsWith("/") ? a + b : a + "/" + b);
+const parentOf = (p) => { p = norm(p).replace(/\/+$/, ""); const i = p.lastIndexOf("/"); if (i <= 0) return /^[A-Za-z]:$/.test(p) ? p + "/" : "/"; const r = p.slice(0, i); return /^[A-Za-z]:$/.test(r) ? r + "/" : r; };
+const baseOf = (p) => { p = norm(p).replace(/\/+$/, ""); return p.slice(p.lastIndexOf("/") + 1) || p; };
+const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+const fmtSize = (b) => { if (b == null) return "—"; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
+const pad = (n) => String(n).padStart(2, "0");
+const fmtDate = (ms) => { if (!ms) return ""; const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const parseSize = (s) => { s = s.trim().toLowerCase().replace(",", "."); if (!s) return null; const m = s.match(/^([\d.]+)\s*(b|k|kb|m|mb|g|gb|t|tb|б|кб|мб|гб)?$/); if (!m) return NaN; const k = { "": 1, b: 1, "б": 1, k: 1024, kb: 1024, "кб": 1024, m: 1048576, mb: 1048576, "мб": 1048576, g: 1073741824, gb: 1073741824, "гб": 1073741824, t: 1099511627776, tb: 1099511627776 }[m[2] || ""]; return parseFloat(m[1]) * k; };
+
+const CATS = {
+  images: { label: "Зображення", color: "--f-img", ext: "png jpg jpeg gif webp svg bmp heic tiff ico avif" },
+  docs: { label: "Документи", color: "--f-doc", ext: "pdf doc docx xls xlsx ppt pptx txt md rtf odt csv pages numbers key" },
+  video: { label: "Відео", color: "--f-vid", ext: "mp4 mov mkv avi webm m4v" },
+  audio: { label: "Аудіо", color: "--f-aud", ext: "mp3 wav flac m4a aac ogg" },
+  archives: { label: "Архіви", color: "--f-arc", ext: "zip rar 7z tar gz tgz bz2 dmg iso" },
+  code: { label: "Код", color: "--f-code", ext: "js ts jsx tsx py rb go rs java c cpp h css html json yml yaml sh sql php swift kt" },
+};
+const EXT2CAT = {}; for (const [k, v] of Object.entries(CATS)) for (const e of v.ext.split(" ")) EXT2CAT[e] = k;
+const catOf = (e) => (e.isDir ? "folders" : EXT2CAT[e.ext] || "other");
+const HEAVY = new Set(["node_modules", ".git", ".svn", ".hg", "__pycache__", ".venv", "venv", ".cache", "Library", "AppData", "$RECYCLE.BIN"]);
+
+/* ---------- маски (glob) ---------- */
+function globToRe(g) {
+  let re = "", i = 0;
+  while (i < g.length) {
+    const c = g[i];
+    if (c === "*") { if (g[i + 1] === "*") { re += ".*"; i += 2; if (g[i] === "/") i++; } else { re += "[^/]*"; i++; } }
+    else if (c === "?") { re += "[^/]"; i++; }
+    else if (c === "[") { const j = g.indexOf("]", i + 2); if (j > 0) { let cls = g.slice(i + 1, j); let neg = ""; if (cls[0] === "!") { neg = "^"; cls = cls.slice(1); } re += "[" + neg + cls.replace(/[\\\]]/g, "\\$&") + "]"; i = j + 1; } else { re += "\\["; i++; } }
+    else if (c === "{") { const j = g.indexOf("}", i); if (j > 0) { re += "(?:" + g.slice(i + 1, j).split(",").map(globToRe).join("|") + ")"; i = j + 1; } else { re += "\\{"; i++; } }
+    else { re += escRe(c); i++; }
+  }
+  return re;
+}
+function compileMask(str, cs) {
+  const terms = str.split(/[\s;]+/).filter(Boolean);
+  const pos = [], neg = [];
+  for (let t of terms) {
+    let n = false; if (t[0] === "!" && t.length > 1) { n = true; t = t.slice(1); }
+    const hasGlob = /[*?\[{]/.test(t);
+    const src = hasGlob ? globToRe(t) : ".*" + escRe(t) + ".*";
+    const isPath = t.includes("/");
+    const item = { re: new RegExp("^" + (isPath ? "(?:.*/)?" : "") + src + "$", cs ? "" : "i"), path: isPath };
+    (n ? neg : pos).push(item);
+  }
+  const hit = (list, name, rel) => list.some((x) => x.re.test(x.path ? rel : name));
+  const test = (name, rel) => (pos.length === 0 || hit(pos, name, rel)) && !hit(neg, name, rel);
+  test.empty = terms.length === 0;
+  test.words = pos.filter((x) => !x.path).map((x) => x.re);
+  return test;
+}
+
+/* ---------- стан ---------- */
+const S = {
+  cwd: "", hist: [], hi: -1, entries: [], sel: new Set(), last: -1,
+  sort: { key: "name", dir: 1 }, ff: true, hidden: false, cs: false, rec: false, heavy: true,
+  mask: "", types: new Set(), smin: "", smax: "", date: "0",
+  clip: null, scanTok: 0, loadTok: 0, scanning: false, scanInfo: "", truncated: false,
+};
+try { const saved = JSON.parse(localStorage.getItem("fm-settings") || "{}"); Object.assign(S.sort, saved.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy"]) if (typeof saved[k] === "boolean") S[k] = saved[k]; } catch {}
+const saveSettings = () => { try { localStorage.setItem("fm-settings", JSON.stringify({ sort: S.sort, ff: S.ff, hidden: S.hidden, cs: S.cs, heavy: S.heavy })); } catch {} };
+
+/* ---------- іконки ---------- */
+function icon(e) {
+  const cat = catOf(e); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico");
+  if (e.isDir) s.innerHTML = '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2H19.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="var(--folder)"/>';
+  else { const col = cat === "other" ? "--f-other" : CATS[cat].color; s.innerHTML = `<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="var(${col})" stroke-width="1.7"/><path d="M14 3v5h5" fill="none" stroke="var(${col})" stroke-width="1.7"/>`; }
+  return s;
+}
+
+/* ---------- фільтри та сортування ---------- */
+let maskFn = compileMask("", false);
+function rebuildMask() {
+  try { maskFn = compileMask(S.mask, S.cs); $("#mask").classList.remove("bad"); } catch { maskFn = compileMask("", false); $("#mask").classList.add("bad"); }
+}
+const sizeLim = () => ({ min: parseSize(S.smin), max: parseSize(S.smax) });
+const needStatFilter = () => { const l = sizeLim(); return (l.min != null && !isNaN(l.min)) || (l.max != null && !isNaN(l.max)) || S.date !== "0"; };
+const needScan = () => S.rec && (!maskFn.empty || S.types.size > 0 || needStatFilter());
+function cheapPass(e) {
+  if (!S.hidden && e.name[0] === ".") return false;
+  if (S.types.size && !S.types.has(catOf(e))) return false;
+  return true;
+}
+function passes(e) {
+  if (!cheapPass(e)) return false;
+  if (!maskFn.empty && !maskFn(e.name, e.rel)) return false;
+  const { min, max } = sizeLim();
+  const hasMin = min != null && !isNaN(min), hasMax = max != null && !isNaN(max);
+  if (hasMin || hasMax || S.date !== "0") {
+    if (!e.stat) return false;
+    if ((hasMin || hasMax) && e.isDir) return false;
+    if (hasMin && e.size < min) return false;
+    if (hasMax && e.size > max) return false;
+    if (S.date !== "0") { const d = +S.date; const age = (Date.now() - e.mtime) / 864e5; if (d > 0 ? age > d : age < -d) return false; }
+  }
+  return true;
+}
+const collator = new Intl.Collator("uk", { numeric: true, sensitivity: "base" });
+function view() {
+  const a = S.entries.filter(passes); const { key, dir } = S.sort;
+  a.sort((x, y) => {
+    if (S.ff && x.isDir !== y.isDir) return x.isDir ? -1 : 1;
+    let r = 0;
+    if (key === "name") r = collator.compare(x.name, y.name);
+    else if (key === "size") r = (x.size || 0) - (y.size || 0);
+    else if (key === "mtime") r = (x.mtime || 0) - (y.mtime || 0);
+    else if (key === "type") r = collator.compare(x.isDir ? "" : x.ext, y.isDir ? "" : y.ext);
+    return (r || collator.compare(x.rel, y.rel)) * dir;
+  });
+  return a;
+}
+
+/* ---------- відмальовування ---------- */
+let V = [], rowEls = [];
+function highlight(el, text) {
+  const words = maskFn.words || []; const plain = S.mask.split(/[\s;]+/).filter((t) => t && t[0] !== "!" && !/[*?\[{\/]/.test(t));
+  if (!plain.length) { el.textContent = text; return; }
+  const re = new RegExp("(" + plain.map(escRe).join("|") + ")", S.cs ? "g" : "gi"); el.textContent = "";
+  let last = 0, m; while ((m = re.exec(text))) { if (m.index > last) el.append(text.slice(last, m.index)); const k = document.createElement("mark"); k.textContent = m[0]; el.append(k); last = m.index + m[0].length; if (!m[0]) break; }
+  el.append(text.slice(last));
+}
+const LIMIT = 3000;
+function render() {
+  V = view(); const list = $("#list"); list.textContent = ""; rowEls = [];
+  const frag = document.createDocumentFragment();
+  V.slice(0, LIMIT).forEach((e, i) => {
+    const r = document.createElement("div"); r.className = "row"; r.dataset.i = i;
+    if (e.name[0] === ".") r.classList.add("hid");
+    const n = document.createElement("div"); n.className = "n"; n.append(icon(e));
+    const t = document.createElement("span"); t.className = "t"; highlight(t, e.name); n.append(t);
+    const sub = e.rel.includes("/") ? parentOf(e.rel) : "";
+    if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
+    const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? "—" : e.stat ? fmtSize(e.size) : "";
+    const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
+    const ty = document.createElement("div"); ty.className = "c"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
+    r.append(n, sz, dt, ty); frag.append(r); rowEls.push(r);
+  });
+  list.append(frag);
+  $("#empty").style.display = V.length ? "none" : "block"; list.style.display = V.length ? "block" : "none";
+  document.querySelectorAll("#head div").forEach((h) => { h.querySelector(".arr").textContent = h.dataset.k === S.sort.key ? (S.sort.dir > 0 ? "▲" : "▼") : ""; });
+  paintSel(); paintCut(); status();
+}
+function paintSel() { rowEls.forEach((r, i) => r.classList.toggle("sel", S.sel.has(V[i].path))); status(); }
+function paintCut() { rowEls.forEach((r, i) => r.classList.toggle("cut", !!S.clip && S.clip.mode === "cut" && S.clip.paths.includes(V[i].path))); }
+function status() {
+  const total = S.entries.length;
+  $("#stCount").textContent = `${V.length}${V.length !== total ? " з " + total : ""} елем.` + (V.length > LIMIT ? ` (показано ${LIMIT})` : "");
+  const sel = V.filter((e) => S.sel.has(e.path));
+  $("#stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir ? 0 : e.size || 0), 0)) : "") : "";
+  $("#stScan").textContent = S.scanning ? "Пошук… " + S.scanInfo : S.truncated ? "Результат обмежено — уточніть маску" : S.scanInfo;
+}
+function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), err ? 5000 : 2200); }
+const errMsg = (e) => String(e?.message || e).replace(/^[A-Z]+: ?/, "");
+
+/* ---------- завантаження каталогу ---------- */
+function mkEntry(root, path, d) {
+  const rel = norm(path).slice(norm(root).replace(/\/+$/, "").length + 1);
+  return { name: d.name, path, rel: rel || d.name, isDir: d.isDirectory, isLink: d.isSymbolicLink, ext: d.isDirectory ? "" : extOf(d.name), stat: false, size: 0, mtime: 0 };
+}
+async function statBatch(list, tok, getTok) {
+  let i = 0, since = 0;
+  const worker = async () => {
+    while (i < list.length && getTok() === tok) {
+      const e = list[i++];
+      try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; e.size = st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await fs.lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
+      e.stat = true;
+      if (++since >= 400) { since = 0; render(); }
+    }
+  };
+  await Promise.all(Array.from({ length: 24 }, worker));
+}
+async function load(path, opts = {}) {
+  path = norm(path); if (path.length > 1) path = path.replace(/\/+$/, "") || "/"; if (/^[A-Za-z]:$/.test(path)) path += "/";
+  const tok = ++S.loadTok; S.scanTok++; S.scanning = false;
+  let list;
+  try { list = await fs.readdir(path); } catch (e) { toast("Не вдалося відкрити «" + path + "»: " + errMsg(e), true); $("#path").value = S.cwd; return false; }
+  if (tok !== S.loadTok) return;
+  if (opts.push !== false && path !== S.cwd) { S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(path); S.hi = S.hist.length - 1; }
+  S.cwd = path; S.entries = list.map((d) => mkEntry(path, join(path, d.name), d)); S.sel = new Set(opts.select || []); S.last = -1; S.truncated = false; S.scanInfo = "";
+  $("#path").value = path; try { localStorage.setItem("fm-last", path); } catch {}
+  $("#list").scrollTop = 0; navButtons(); sidebarMark(); render();
+  if (needScan()) { startScan(); return; }
+  await statBatch(S.entries, tok, () => S.loadTok); if (tok === S.loadTok) render();
+}
+const reload = (select) => load(S.cwd, { push: false, select });
+
+/* ---------- рекурсивний пошук ---------- */
+async function startScan() {
+  const tok = ++S.scanTok; S.scanning = true; S.truncated = false; S.scanInfo = "";
+  const root = S.cwd; const found = []; let seen = 0, t0 = Date.now(), tl = 0; const MAXSEEN = 300000, MAXFOUND = 5000;
+  const queue = [root];
+  S.entries = []; S.sel.clear(); render();
+  try {
+    while (queue.length && S.scanTok === tok && seen < MAXSEEN && found.length < MAXFOUND) {
+      const batch = queue.splice(0, 8);
+      const res = await Promise.all(batch.map((d) => fs.readdir(d).then((l) => [d, l], () => [d, []])));
+      for (const [d, l] of res) for (const x of l) {
+        seen++; const path = join(d, x.name);
+        if (x.isDirectory && !x.isSymbolicLink && !(S.heavy && HEAVY.has(x.name))) queue.push(path);
+        const e = mkEntry(root, path, x);
+        if (cheapPass(e) && (maskFn.empty || maskFn(e.name, e.rel))) found.push(e);
+      }
+      if (Date.now() - tl > 250) { tl = Date.now(); S.scanInfo = `знайдено ${found.length}, переглянуто ${seen}`; S.entries = found.slice(); render(); await new Promise((r) => setTimeout(r)); }
+    }
+  } catch (e) { toast("Помилка пошуку: " + errMsg(e), true); }
+  if (S.scanTok !== tok) return;
+  S.truncated = found.length >= MAXFOUND || seen >= MAXSEEN; S.entries = found.slice(0, MAXFOUND);
+  S.scanInfo = `знайдено ${found.length}, переглянуто ${seen}, ${((Date.now() - t0) / 1000).toFixed(1)} с`;
+  render();
+  await statBatch(S.entries, tok, () => S.scanTok);
+  if (S.scanTok === tok) { S.scanning = false; render(); }
+}
+function refilter() { rebuildMask(); if (needScan()) startScan(); else if (S.scanning || (S.rec && S.entries.some((e) => e.rel.includes("/")))) { S.scanTok++; S.scanning = false; reload(); } else render(); }
+
+/* ---------- навігація ---------- */
+function navButtons() { $("#back").disabled = S.hi <= 0; $("#fwd").disabled = S.hi >= S.hist.length - 1; $("#up").disabled = parentOf(S.cwd) === S.cwd; }
+const goBack = () => { if (S.hi > 0) { S.hi--; load(S.hist[S.hi], { push: false }); } };
+const goFwd = () => { if (S.hi < S.hist.length - 1) { S.hi++; load(S.hist[S.hi], { push: false }); } };
+const goUp = () => { const p = parentOf(S.cwd); if (p !== S.cwd) load(p, { select: [S.cwd] }); };
+function openEntry(e) { if (e.isDir) load(e.path); else shell.openPath(e.path).catch((x) => toast("Не вдалося відкрити: " + errMsg(x), true)); }
+
+/* ---------- бічна панель ---------- */
+let places = [];
+async function buildSide() {
+  const side = $("#side"); side.textContent = "";
+  const home = HOME; const defs = [["Домівка", home], ["Робочий стіл", "Desktop"], ["Документи", "Documents"], ["Завантаження", "Downloads"], ["Зображення", "Pictures"], ["Музика", "Music"], [isWin ? "Відео" : "Фільми", isWin ? "Videos" : "Movies"]];
+  places = [];
+  for (const [label, rel] of defs) { const p = rel === home ? home : join(home, rel); if (rel === home || await fs.exists(p).catch(() => false)) places.push([label, p]); }
+  const h = document.createElement("h4"); h.textContent = "Місця"; side.append(h);
+  const add = (label, p) => { const d = document.createElement("div"); d.className = "place"; d.dataset.p = p; const s = icon({ isDir: true }); d.append(s, document.createTextNode(label)); d.title = p; d.onclick = () => load(p); side.append(d); };
+  places.forEach(([l, p]) => add(l, p));
+  const h2 = document.createElement("h4"); h2.textContent = "Комп'ютер"; side.append(h2);
+  add(isWin ? "Диск C:" : "Корінь /", isWin ? "C:/" : "/");
+  sidebarMark();
+}
+function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", p.dataset.p === S.cwd)); }
+
+/* ---------- діалоги ---------- */
+function ask({ title, text = "", input = null, ok = "OK", danger = false, cancel = true }) {
+  return new Promise((res) => {
+    $("#dTitle").textContent = title; $("#dText").textContent = text; $("#dText").style.display = text ? "block" : "none";
+    const inp = $("#dInput"); inp.style.display = input != null ? "block" : "none"; if (input != null) inp.value = input;
+    const okb = $("#dOk"); okb.textContent = ok; okb.className = "ok" + (danger ? " danger" : ""); $("#dCancel").style.display = cancel ? "" : "none";
+    const back = $("#dlgBack"); back.style.display = "grid";
+    const done = (v) => { back.style.display = "none"; okb.onclick = $("#dCancel").onclick = inp.onkeydown = null; $("#list").focus(); res(v); };
+    okb.onclick = () => done(input != null ? inp.value.trim() : true);
+    $("#dCancel").onclick = () => done(null);
+    inp.onkeydown = (e) => { if (e.key === "Enter") okb.click(); if (e.key === "Escape") done(null); e.stopPropagation(); };
+    if (input != null) { inp.focus(); const dot = input.lastIndexOf("."); inp.setSelectionRange(0, dot > 0 ? dot : input.length); } else okb.focus();
+  });
+}
+
+/* ---------- операції з файлами ---------- */
+const selected = () => V.filter((e) => S.sel.has(e.path));
+const demoGuard = () => { if (DEMO) { toast("У демо-режимі зміни вимкнено. Встановіть застосунок.", true); return true; } return false; };
+async function uniqueIn(dir, name) { let t = join(dir, name); if (!(await fs.exists(t))) return t; const i = name.lastIndexOf("."); const b = i > 0 ? name.slice(0, i) : name, x = i > 0 ? name.slice(i) : ""; for (let n = 1; ; n++) { t = join(dir, `${b} (копія${n > 1 ? " " + n : ""})${x}`); if (!(await fs.exists(t))) return t; } }
+async function copyRec(src, dst) { const st = await fs.lstat(src); if (st.isDirectory) { await fs.mkdir(dst, { recursive: true }); for (const e of await fs.readdir(src)) await copyRec(join(src, e.name), join(dst, e.name)); } else await fs.copyFile(src, dst); }
+function doCopy(mode) { const s = selected(); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Вирізано: " : "Скопійовано: ") + s.length); }
+async function doPaste() {
+  if (demoGuard() || !S.clip) return; const names = []; let n = 0;
+  for (const p of S.clip.paths) {
+    try {
+      const name = baseOf(p); if (S.clip.mode === "cut" && parentOf(p) === S.cwd) continue;
+      if (norm(S.cwd).startsWith(norm(p) + "/")) { toast("Не можна вставити папку саму в себе: " + name, true); continue; }
+      const target = await uniqueIn(S.cwd, name);
+      if (S.clip.mode === "copy") await copyRec(p, target);
+      else { try { await fs.rename(p, target); } catch (e) { if (!/EXDEV/.test(String(e.message))) throw e; await copyRec(p, target); await shell.trashItem(p); } }
+      names.push(target); n++;
+    } catch (e) { toast(`«${baseOf(p)}»: ${errMsg(e)}`, true); }
+  }
+  if (S.clip.mode === "cut") S.clip = null;
+  await reload(names); if (n) toast("Вставлено: " + n);
+}
+async function doRename() {
+  const s = selected(); if (s.length !== 1 || demoGuard()) return; const e = s[0];
+  const nn = await ask({ title: "Перейменувати", input: e.name, ok: "Перейменувати" }); if (!nn || nn === e.name) return;
+  if (/[\\/]/.test(nn)) return toast("Назва не може містити / або \\", true);
+  const target = join(parentOf(e.path), nn);
+  try { if (await fs.exists(target)) return toast("Файл із такою назвою вже є", true); await fs.rename(e.path, target); await reload([target]); } catch (x) { toast(errMsg(x), true); }
+}
+async function doNewDir() {
+  if (demoGuard()) return; const name = await ask({ title: "Нова папка", input: "Нова папка", ok: "Створити" }); if (!name) return;
+  if (/[\\/]/.test(name)) return toast("Назва не може містити / або \\", true);
+  const t = join(S.cwd, name); try { if (await fs.exists(t)) return toast("Така папка вже є", true); await fs.mkdir(t); await reload([t]); } catch (x) { toast(errMsg(x), true); }
+}
+async function doTrash() {
+  const s = selected(); if (!s.length || demoGuard()) return;
+  const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… і ще ${s.length - 8}` : "");
+  const ok = await ask({ title: s.length === 1 ? "Перемістити в кошик?" : `Перемістити в кошик (${s.length})?`, text: list + "\n\nЇх можна буде відновити з кошика.", ok: "У кошик", danger: true }); if (!ok) return;
+  let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`«${e.name}»: ${errMsg(x)}`, true); } }
+  await reload(); if (n) toast("У кошику: " + n);
+}
+const revealLabel = isWin ? "Показати у Провіднику" : osPlatform === "darwin" ? "Показати у Finder" : "Показати у папці";
+async function revealInFolder(e) { S.mask = ""; $("#mask").value = ""; $("#clearMask").style.display = "none"; maskFn = compileMask("", false); S.types.clear(); paintTypes(); await load(parentOf(e.path), { select: [e.path] }); }
+
+/* ---------- події: список ---------- */
+$("#list").addEventListener("mousedown", (ev) => {
+  const row = ev.target.closest(".row"); if (!row) { if (ev.target.id === "list") { S.sel.clear(); paintSel(); } return; }
+  const i = +row.dataset.i, e = V[i]; if (ev.button === 2 && S.sel.has(e.path)) return;
+  if (ev.shiftKey && S.last >= 0) { const [a, b] = [Math.min(S.last, i), Math.max(S.last, i)]; if (!(ev.metaKey || ev.ctrlKey)) S.sel.clear(); for (let k = a; k <= b; k++) S.sel.add(V[k].path); }
+  else if (ev.metaKey || ev.ctrlKey) { S.sel.has(e.path) ? S.sel.delete(e.path) : S.sel.add(e.path); S.last = i; }
+  else { S.sel = new Set([e.path]); S.last = i; }
+  paintSel();
+});
+$("#list").addEventListener("dblclick", (ev) => { const row = ev.target.closest(".row"); if (row) openEntry(V[+row.dataset.i]); });
+$("#list").addEventListener("contextmenu", (ev) => {
+  ev.preventDefault(); if (!desktop?.Menu) return;
+  const row = ev.target.closest(".row"); if (row) { const e = V[+row.dataset.i]; if (!S.sel.has(e.path)) { S.sel = new Set([e.path]); S.last = +row.dataset.i; paintSel(); } }
+  const s = selected(), one = s.length === 1 ? s[0] : null;
+  const items = [];
+  if (one) items.push({ label: one.isDir ? "Відкрити папку" : "Відкрити", click: () => openEntry(one) }, { label: revealLabel, click: () => (S.rec && one.rel.includes("/") ? revealInFolder(one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
+  if (s.length) items.push({ label: "Копіювати", click: () => doCopy("copy") }, { label: "Вирізати", click: () => doCopy("cut") });
+  items.push({ label: "Вставити", enabled: !!S.clip, click: doPaste });
+  if (one) items.push({ type: "separator" }, { label: "Перейменувати", click: doRename }, { label: "Копіювати шлях", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Шлях скопійовано"), () => toast(one.path)) });
+  if (s.length) items.push({ type: "separator" }, { label: "У кошик", click: doTrash });
+  items.push({ type: "separator" }, { label: "Нова папка", click: doNewDir });
+  desktop.Menu.popup(items).catch(() => {});
+});
+
+/* ---------- події: панелі ---------- */
+$("#back").onclick = goBack; $("#fwd").onclick = goFwd; $("#up").onclick = goUp; $("#refresh").onclick = () => (needScan() ? startScan() : reload()); $("#newDir").onclick = doNewDir;
+$("#path").onkeydown = (e) => { if (e.key === "Enter") { let p = $("#path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(p).then((ok) => ok !== false && $("#list").focus()); } if (e.key === "Escape") { $("#path").value = S.cwd; $("#list").focus(); } };
+document.querySelectorAll("#head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; saveSettings(); render(); }));
+
+let tm; const onMask = () => { S.mask = $("#mask").value; $("#clearMask").style.display = S.mask ? "block" : "none"; rebuildMask(); clearTimeout(tm); tm = setTimeout(refilter, S.rec ? 320 : 100); };
+$("#mask").oninput = onMask;
+$("#clearMask").onclick = () => { $("#mask").value = ""; onMask(); $("#mask").focus(); };
+const flag = (btn, key, after) => { $(btn).onclick = () => { S[key] = !S[key]; $(btn).classList.toggle("on", S[key]); saveSettings(); after ? after() : render(); }; $(btn).classList.toggle("on", S[key]); };
+flag("#cs", "cs", () => { rebuildMask(); refilter(); }); flag("#rec", "rec", refilter); flag("#hidden", "hidden", refilter); flag("#ff", "ff"); flag("#heavy", "heavy", () => needScan() && startScan());
+$("#helpBtn").onclick = () => { const h = $("#help"); h.style.display = h.style.display === "block" ? "none" : "block"; };
+function paintTypes() { document.querySelectorAll("#types button").forEach((b) => b.classList.toggle("on", S.types.has(b.dataset.t))); }
+{ const box = $("#types"); box.style.display = "flex"; box.style.gap = "4px"; box.style.flexWrap = "wrap";
+  for (const [k, label] of [["folders", "Папки"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { S.types.has(k) ? S.types.delete(k) : S.types.add(k); paintTypes(); refilter(); }; box.append(b); } }
+const checkSize = () => { for (const id of ["#smin", "#smax"]) $(id).classList.toggle("bad", isNaN(parseSize($(id).value))); S.smin = $("#smin").value; S.smax = $("#smax").value; };
+for (const id of ["#smin", "#smax"]) $(id).oninput = () => { checkSize(); clearTimeout(tm); tm = setTimeout(refilter, 250); };
+$("#date").onchange = () => { S.date = $("#date").value; refilter(); };
+$("#reset").onclick = () => { $("#mask").value = ""; S.mask = ""; S.types.clear(); $("#smin").value = $("#smax").value = ""; S.smin = S.smax = ""; $("#date").value = "0"; S.date = "0"; $("#clearMask").style.display = "none"; paintTypes(); checkSize(); refilter(); };
+
+/* ---------- клавіатура ---------- */
+document.addEventListener("keydown", (e) => {
+  const mod = e.metaKey || e.ctrlKey, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); $("#mask").focus(); $("#mask").select(); return; }
+  if (mod && e.key.toLowerCase() === "l") { e.preventDefault(); $("#path").focus(); $("#path").select(); return; }
+  if (e.key === "Escape" && document.activeElement === $("#mask")) { $("#clearMask").click(); $("#list").focus(); return; }
+  if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); return goBack(); }
+  if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); return goFwd(); }
+  if (inField || $("#dlgBack").style.display === "grid") return;
+  const s = selected();
+  if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); V.forEach((x) => S.sel.add(x.path)); paintSel(); }
+  else if (mod && e.key.toLowerCase() === "c") doCopy("copy");
+  else if (mod && e.key.toLowerCase() === "x") doCopy("cut");
+  else if (mod && e.key.toLowerCase() === "v") doPaste();
+  else if (mod && e.key.toLowerCase() === "r") { e.preventDefault(); $("#refresh").click(); }
+  else if (e.key === "Enter" && s.length === 1) openEntry(s[0]);
+  else if (e.key === "F2") doRename();
+  else if (e.key === "Delete" || (e.key === "Backspace" && mod)) doTrash();
+  else if (e.key === "Backspace") goUp();
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); if (!V.length) return; const d = e.key === "ArrowDown" ? 1 : -1; let i = Math.max(0, Math.min(V.length - 1, (S.last < 0 ? (d > 0 ? -1 : V.length) : S.last) + d));
+    if (e.shiftKey && S.last >= 0) S.sel.add(V[i].path); else S.sel = new Set([V[i].path]); S.last = i; paintSel(); rowEls[i]?.scrollIntoView({ block: "nearest" });
+  }
+});
+
+/* ---------- іконка застосунку ---------- */
+function drawIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, "#3b82f6"); bg.addColorStop(1, "#1e3a8a");
+  g.fillStyle = bg; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
+  g.fillStyle = "#fcd34d"; g.beginPath(); g.roundRect(48, 82, 160, 110, 14); g.fill();
+  g.fillStyle = "#f59e0b"; g.beginPath(); g.roundRect(48, 64, 70, 34, 10); g.fill();
+  g.fillStyle = "#fde68a"; g.beginPath(); g.roundRect(48, 96, 160, 96, 14); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 12; g.lineCap = "round"; g.beginPath(); g.arc(168, 160, 26, 0, 7); g.moveTo(187, 179); g.lineTo(212, 204); g.stroke();
+  return c.toDataURL("image/png");
+}
+
+/* ---------- запуск ---------- */
+function showWelcome(text, btn, fn) { $("#wText").textContent = text; $("#wBtn").textContent = btn; $("#wBtn").onclick = fn; $("#welcome").style.display = "grid"; }
+async function start() {
+  $("#welcome").style.display = "none";
+  if (!DEMO) { HOME = norm(await desktop.os.homedir()); desktop.app.dock.setIcon(drawIcon()).catch(() => {}); desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 44, width: 1100, height: 720, minWidth: 720, minHeight: 440 }).catch(() => {}); }
+  await buildSide(); rebuildMask(); checkSize();
+  let first = HOME; try { const l = localStorage.getItem("fm-last"); if (l && (await fs.exists(l))) first = l; } catch {}
+  await load(first);
+}
+async function boot() {
+  if (DEMO) {
+    $("#demo").style.display = "flex"; const st = await desktop?.install?.state().catch(() => "unavailable");
+    if (st === "available" || st === "installed") { const b = $("#installBtn"); b.style.display = ""; b.textContent = st === "installed" ? "Відкрити застосунок" : "Встановити як застосунок"; b.onclick = () => desktop.install[st === "installed" ? "open" : "request"]?.().catch(() => {}); }
+    return start();
+  }
+  const perm = await desktop.permissions.state("full-access").catch(() => "unavailable");
+  if (perm === "granted") return start();
+  if (perm === "prompt") return showWelcome("Щоб показувати й змінювати ваші файли, застосунку потрібен повний доступ до файлової системи. Видалення завжди йде в кошик і потребує підтвердження.", "Надати доступ", async () => { const r = await desktop.permissions.request(["full-access"]).catch(() => ({})); if (r["full-access"] === "granted") start(); else boot(); });
+  showWelcome(perm === "denied" ? "Доступ до файлів заборонено. Його можна ввімкнути в дозволах застосунку." : "Доступ до файлів зараз недоступний (можливо, застосунок ще встановлюється або вибрано іншу організацію).", perm === "denied" ? "Відкрити дозволи" : "Спробувати ще раз", async () => { if (perm === "denied") { await desktop.permissions.manage().catch(() => {}); } boot(); });
+}
+boot();
+</script>
+</body>
+</html>
