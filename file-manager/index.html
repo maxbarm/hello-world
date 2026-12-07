@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Файловий менеджер</title>
-<meta name="claude:search" content="Desktop file manager with a folder sidebar, sortable columns and powerful filtering. Search files by glob mask (*.png, IMG_??.jpg, *.{jpg,png}, !*thumb*), type chips, size and date filters, optionally through all subfolders. Copy, move, rename and trash files. Resembles Finder or Explorer; works as an installed desktop app, with a demo mode in the browser.">
+<meta name="claude:search" content="Dual-pane desktop file manager with a folder sidebar, sortable columns and powerful filtering. Search files by glob mask (*.png, IMG_??.jpg, *.{jpg,png}, !*thumb*), type chips, size and date filters, optionally through all subfolders. Press Space for a macOS-style Quick Look preview of images, text, video, audio and PDF. Copy and move between two folders, rename and trash files. Resembles Finder, Explorer or Total Commander; works as an installed desktop app, with a demo mode in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <style>
@@ -20,51 +20,62 @@
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
 button,input,select{font:inherit;color:inherit}
-button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--muted)}
 button:disabled{opacity:.4;cursor:default}
 button.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
-button.icon{width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:15px;line-height:1}
+button.icon{width:28px;height:28px;padding:0;display:grid;place-items:center;font-size:15px;line-height:1;flex:none}
 input,select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;outline:none;-webkit-user-select:text;user-select:text}
 input:focus,select:focus{border-color:var(--accent)}
 input.bad{border-color:var(--danger)}
+kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
 
 #top{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);-webkit-app-region:drag;app-region:drag}
 #top > *{-webkit-app-region:no-drag;app-region:no-drag}
 #top.mac{padding-left:80px}
-#path{flex:1;min-width:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-#bar2{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
-#maskWrap{position:relative;flex:1}
-#mask{width:100%;padding-left:28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
-#maskWrap svg{position:absolute;left:8px;top:8px;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none}
-#clearMask{position:absolute;right:4px;top:3px;border:none;background:none;color:var(--muted);display:none;padding:2px 6px}
-#bar3{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
-.chip{border-radius:999px;padding:3px 10px;font-size:12px}
-.sep{width:1px;height:18px;background:var(--line);margin:0 4px}
-#bar3 label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:4px}
-#bar3 input.sz{width:78px}
-#help{display:none;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12px;line-height:1.7}
-#help code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
-#help .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:2px 24px}
-#demo{display:none;padding:6px 12px;background:rgba(240,185,90,.15);border-bottom:1px solid var(--folder);color:var(--text);font-size:12px;align-items:center;gap:10px}
+#top .sp{flex:1;-webkit-app-region:drag;app-region:drag}
+#top .ttl{font-weight:600;-webkit-app-region:drag;app-region:drag}
+#demo{display:none;padding:6px 12px;background:rgba(240,185,90,.15);border-bottom:1px solid var(--folder);font-size:12px;align-items:center;gap:10px}
 
 #main{flex:1;display:flex;min-height:0}
-#side{width:178px;border-right:1px solid var(--line);background:var(--panel);padding:10px 6px;overflow:auto;flex:none}
+#side{width:168px;border-right:1px solid var(--line);background:var(--panel);padding:10px 6px;overflow:auto;flex:none}
 #side h4{margin:8px 8px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .place{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .place:hover{background:var(--panel2)}
 .place.cur{background:var(--accent-bg);color:var(--accent)}
 .place svg{flex:none}
-#content{flex:1;display:flex;flex-direction:column;min-width:0}
-#head,.row{display:grid;grid-template-columns:minmax(160px,1fr) 88px 140px 84px;align-items:center;column-gap:10px;padding:0 14px}
-#head{height:28px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;background:var(--panel)}
-#head div{cursor:pointer;display:flex;gap:4px;align-items:center;height:100%}
-#head div:hover{color:var(--text)}
-#head .r{justify-content:flex-end}
-#list{flex:1;overflow:auto;outline:none}
+#panes{flex:1;display:flex;min-width:0}
+
+.pane{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size;border-top:2px solid transparent;position:relative}
+.pane + .pane{border-left:1px solid var(--line)}
+.pane.active{border-top-color:var(--accent)}
+.nav,.bar2{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+.nav .path{flex:1;min-width:60px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.maskWrap{position:relative;flex:1;min-width:0}
+.mask{width:100%;padding-left:28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.maskWrap svg{position:absolute;left:8px;top:8px;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none}
+.clearMask{position:absolute;right:4px;top:3px;border:none;background:none;color:var(--muted);display:none;padding:2px 6px}
+.bar3{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--bg)}
+.types{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border-radius:999px;padding:3px 10px;font-size:12px}
+.sep{width:1px;height:18px;background:var(--line);margin:0 2px}
+.bar3 label{color:var(--muted);font-size:12px;display:flex;align-items:center;gap:4px}
+.bar3 input.sz{width:74px}
+.help{display:none;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12px;line-height:1.7}
+.help code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
+.help .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 24px}
+.head,.row{display:grid;grid-template-columns:minmax(120px,1fr) 80px 128px 70px;align-items:center;column-gap:10px;padding:0 12px}
+@container (max-width:520px){ .head,.row{grid-template-columns:minmax(90px,1fr) 70px 112px} .ty{display:none!important} }
+.head{height:28px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;background:var(--panel)}
+.head div{cursor:pointer;display:flex;gap:4px;align-items:center;height:100%}
+.head div:hover{color:var(--text)}
+.head .r{justify-content:flex-end}
+.list{flex:1;overflow:auto;outline:none}
+.list.dropping{box-shadow:inset 0 0 0 2px var(--accent)}
 .row{height:30px;cursor:default}
 .row.sel{background:var(--accent-bg)}
 .row.cut{opacity:.5}
+.row.drop{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-bg)}
 .row .n{display:flex;align-items:center;gap:8px;min-width:0}
 .row .n span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .n span.p{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
@@ -73,12 +84,13 @@ input.bad{border-color:var(--danger)}
 .row.hid .t{opacity:.55}
 .ico{width:18px;height:18px;flex:none}
 mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
-#empty{display:none;padding:60px 20px;text-align:center;color:var(--muted)}
-#status{display:flex;gap:16px;padding:5px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
-#status .sp{flex:1}
-#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;display:none;z-index:50;max-width:80%;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.empty{display:none;padding:50px 20px;text-align:center;color:var(--muted)}
+.status{display:flex;gap:14px;padding:5px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
+.status .sp{flex:1}
+
+#toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;display:none;z-index:90;max-width:80%;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 #toast.err{border-color:var(--danger)}
-#dlgBack{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:40}
+#dlgBack{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:80}
 #dlg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(420px,90vw);box-shadow:0 12px 40px rgba(0,0,0,.45)}
 #dlg h3{margin:0 0 8px;font-size:15px}
 #dlg p{margin:0 0 12px;color:var(--muted);white-space:pre-wrap;word-break:break-word;max-height:180px;overflow:auto}
@@ -86,82 +98,117 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 #dlg .btns{display:flex;justify-content:flex-end;gap:8px}
 #dlg button.ok{background:var(--accent);border-color:var(--accent);color:#fff}
 #dlg button.ok.danger{background:var(--danger);border-color:var(--danger)}
-#welcome{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:60;text-align:center;padding:24px}
+#welcome{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:100;text-align:center;padding:24px}
 #welcome .box{max-width:420px}
 #welcome h2{margin:0 0 8px}
 #welcome p{color:var(--muted);margin:0 0 16px}
 #welcome button{padding:8px 16px;background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Quick Look */
+#ql{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:70;backdrop-filter:blur(4px)}
+#qlBox{width:min(92vw,1000px);height:min(86vh,760px);background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.55);overflow:hidden}
+#qlHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+#qlHead .tt{flex:1;min-width:0}
+#qlName{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qlMeta{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qlBody{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;background:var(--bg)}
+#qlBody img,#qlBody video{max-width:100%;max-height:100%;object-fit:contain;display:block}
+#qlBody img.checker{background:conic-gradient(#8883 25%,#0000 0 50%,#8883 0 75%,#0000 0) 0 0/16px 16px}
+#qlBody audio{width:min(480px,86%)}
+#qlBody pre{margin:0;padding:16px 18px;width:100%;height:100%;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;-webkit-user-select:text;user-select:text;align-self:start}
+#qlBody .pdf{width:100%;height:100%;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+#qlBody .pdf canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+#qlBody .card{text-align:center;color:var(--muted);padding:30px}
+#qlBody .card svg{width:84px;height:84px;margin-bottom:10px}
+#qlBody .card b{display:block;color:var(--text);font-size:15px;margin-bottom:4px;word-break:break-all}
+#qlFoot{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;gap:14px;justify-content:center}
 </style>
 </head>
 <body>
 
 <div id="top">
-  <button class="icon" id="back" title="Назад (Alt+←)">←</button>
-  <button class="icon" id="fwd" title="Вперед (Alt+→)">→</button>
-  <button class="icon" id="up" title="Вгору (Backspace)">↑</button>
-  <button class="icon" id="refresh" title="Оновити">⟳</button>
-  <input id="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
-  <button id="newDir" title="Нова папка">+ Папка</button>
+  <span class="ttl">Файли</span>
+  <button id="btnSplit" title="Дві панелі (Ctrl/Cmd+D)">◫ Дві панелі</button>
+  <button id="btnCopy" title="Копіювати вибране в папку іншої панелі (F5)">Копіювати →</button>
+  <button id="btnMove" title="Перемістити вибране в папку іншої панелі (F6)">Перемістити →</button>
+  <span class="sp"></span>
+  <button id="btnQL" title="Швидкий перегляд (Пробіл)">👁 Перегляд <kbd>Пробіл</kbd></button>
 </div>
-
-<div id="bar2">
-  <div id="maskWrap">
-    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-    <input id="mask" spellcheck="false" placeholder="Маска: *.png   IMG_??.jpg   *.{jpg,png}   звіт*   !*thumb*">
-    <button id="clearMask" title="Очистити (Esc)">✕</button>
-  </div>
-  <button id="cs" title="Враховувати регістр">Aa</button>
-  <button id="rec" title="Шукати в усіх вкладених папках">Усі підпапки</button>
-  <button class="icon" id="helpBtn" title="Як писати маски">?</button>
-</div>
-
-<div id="help">
-  <div class="grid">
-    <div><code>*</code> будь-які символи · <code>?</code> один символ</div>
-    <div><code>*.png</code> усі PNG · <code>IMG_????.jpg</code> IMG_ + 4 символи</div>
-    <div><code>*.{jpg,png,gif}</code> кілька розширень</div>
-    <div><code>[abc]</code> один із символів · <code>[0-9]</code> цифра</div>
-    <div><code>звіт</code> без * = містить «звіт» у назві</div>
-    <div><code>*.pdf *.docx</code> кілька масок через пробіл або <code>;</code> (АБО)</div>
-    <div><code>!*thumb*</code> виключити · <code>*.jpg !*thumb*</code></div>
-    <div><code>src/*.js</code> з «/» — маска діє на шлях (наприклад <code>src/*.js</code>), <code>**</code> — будь-яка глибина</div>
-  </div>
-</div>
-
-<div id="bar3">
-  <div id="types"></div>
-  <span class="sep"></span>
-  <label>Розмір від <input class="sz" id="smin" placeholder="напр. 1MB"> до <input class="sz" id="smax" placeholder="напр. 50MB"></label>
-  <label>Змінено
-    <select id="date">
-      <option value="0">будь-коли</option><option value="1">за добу</option><option value="7">за 7 днів</option>
-      <option value="30">за 30 днів</option><option value="365">за рік</option><option value="-365">старше року</option>
-    </select>
-  </label>
-  <span class="sep"></span>
-  <button id="hidden" class="chip" title="Показувати приховані файли">Приховані</button>
-  <button id="ff" class="chip on" title="Папки зверху">Папки зверху</button>
-  <button id="heavy" class="chip on" title="Пропускати node_modules, .git тощо під час пошуку в підпапках">Без node_modules/.git</button>
-  <button id="reset" class="chip">Скинути фільтри</button>
-</div>
-
 <div id="demo"><span>Демо-режим: умовні файли, лише перегляд. Для справжніх файлів встановіть як застосунок.</span><button id="installBtn" style="display:none">Встановити як застосунок</button></div>
 
 <div id="main">
   <div id="side"></div>
-  <div id="content">
-    <div id="head">
+  <div id="panes"></div>
+</div>
+
+<template id="paneTpl">
+  <div class="pane">
+    <div class="nav">
+      <button class="icon back" title="Назад (Alt+←)">←</button>
+      <button class="icon fwd" title="Вперед (Alt+→)">→</button>
+      <button class="icon up" title="Вгору (Backspace)">↑</button>
+      <button class="icon refresh" title="Оновити (Ctrl/Cmd+R)">⟳</button>
+      <input class="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
+      <button class="icon newDir" title="Нова папка">＋</button>
+    </div>
+    <div class="bar2">
+      <div class="maskWrap">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input class="mask" spellcheck="false" placeholder="Маска: *.png  IMG_??.jpg  *.{jpg,png}  !*thumb*">
+        <button class="clearMask" title="Очистити (Esc)">✕</button>
+      </div>
+      <button class="cs" title="Враховувати регістр">Aa</button>
+      <button class="rec" title="Шукати в усіх вкладених папках">Підпапки</button>
+      <button class="fbtn" title="Фільтри за типом, розміром, датою">Фільтри</button>
+      <button class="icon helpBtn" title="Як писати маски">?</button>
+    </div>
+    <div class="help">
+      <div class="grid">
+        <div><code>*</code> будь-які символи · <code>?</code> один символ</div>
+        <div><code>*.png</code> усі PNG · <code>IMG_????.jpg</code></div>
+        <div><code>*.{jpg,png,gif}</code> кілька розширень</div>
+        <div><code>[abc]</code> один із символів · <code>[0-9]</code> цифра</div>
+        <div><code>звіт</code> без * = містить «звіт» у назві</div>
+        <div><code>*.pdf *.docx</code> кілька масок через пробіл або <code>;</code> (АБО)</div>
+        <div><code>!*thumb*</code> виключити · <code>*.jpg !*thumb*</code></div>
+        <div>зі «/» — маска діє на шлях (<code>src/*.js</code>), <code>**</code> — будь-яка глибина</div>
+      </div>
+    </div>
+    <div class="bar3">
+      <div class="types"></div>
+      <span class="sep"></span>
+      <label>Розмір <input class="sz smin" placeholder="від 1MB"> <input class="sz smax" placeholder="до 50MB"></label>
+      <label>Змінено
+        <select class="date">
+          <option value="0">будь-коли</option><option value="1">за добу</option><option value="7">за 7 днів</option>
+          <option value="30">за 30 днів</option><option value="365">за рік</option><option value="-365">старше року</option>
+        </select>
+      </label>
+      <span class="sep"></span>
+      <button class="chip hidden" title="Показувати приховані файли">Приховані</button>
+      <button class="chip ff on" title="Папки зверху">Папки зверху</button>
+      <button class="chip heavy on" title="Пропускати node_modules, .git тощо під час пошуку в підпапках">Без node_modules/.git</button>
+      <button class="chip reset">Скинути</button>
+    </div>
+    <div class="head">
       <div data-k="name">Назва <b class="arr"></b></div>
       <div data-k="size" class="r">Розмір <b class="arr"></b></div>
       <div data-k="mtime">Змінено <b class="arr"></b></div>
-      <div data-k="type">Тип <b class="arr"></b></div>
+      <div data-k="type" class="ty">Тип <b class="arr"></b></div>
     </div>
-    <div id="list" tabindex="0"></div>
-    <div id="empty">Нічого не знайдено за цими фільтрами</div>
-    <div id="status"><span id="stCount"></span><span id="stSel"></span><span class="sp"></span><span id="stScan"></span></div>
+    <div class="list" tabindex="0"></div>
+    <div class="empty">Нічого не знайдено за цими фільтрами</div>
+    <div class="status"><span class="stCount"></span><span class="stSel"></span><span class="sp"></span><span class="stScan"></span></div>
+  </div>
+</template>
+
+<div id="ql">
+  <div id="qlBox">
+    <div id="qlHead"><span id="qlIcon"></span><div class="tt"><div id="qlName"></div><div id="qlMeta"></div></div><button id="qlOpen">Відкрити у програмі</button><button class="icon" id="qlClose" title="Закрити (Esc)">✕</button></div>
+    <div id="qlBody"></div>
+    <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> попередній / наступний</span><span><kbd>Пробіл</kbd> / <kbd>Esc</kbd> закрити</span><span><kbd>Enter</kbd> відкрити у програмі</span></div>
   </div>
 </div>
-
 <div id="toast"></div>
 <div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Скасувати</button><button id="dOk" class="ok">OK</button></div></div></div>
 <div id="welcome"><div class="box"><h2>Файловий менеджер</h2><p id="wText"></p><button id="wBtn"></button></div></div>
@@ -196,10 +243,23 @@ function makeMock() {
   const find = (p) => { const i = p.lastIndexOf("/"); const par = i === 0 ? "/" : p.slice(0, i); return (T[par] || []).find((e) => e.name === p.slice(i + 1)); };
   const strip = ({ _s, _m, ...r }) => r;
   const ro = () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); };
+  const SAMPLE = { json: '{\n  "name": "demo",\n  "version": "1.0.0",\n  "scripts": { "build": "vite build" }\n}\n', js: "export function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));\n", md: "# Демо\n\nЦе приклад **Markdown**-файлу.\n\n- перший пункт\n- другий пункт\n", txt: "Купити хліб, молоко та каву.\nЗустріч о 15:00.\n" };
+  async function demoImage(name) {
+    const c = document.createElement("canvas"); c.width = 900; c.height = 560; const g = c.getContext("2d"); let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    const gr = g.createLinearGradient(0, 0, 900, 560); gr.addColorStop(0, `hsl(${h},70%,55%)`); gr.addColorStop(1, `hsl(${(h + 70) % 360},70%,30%)`); g.fillStyle = gr; g.fillRect(0, 0, 900, 560);
+    g.fillStyle = "rgba(255,255,255,.9)"; g.font = "bold 44px system-ui"; g.textAlign = "center"; g.fillText(name, 450, 290);
+    const blob = await new Promise((r) => c.toBlob(r, "image/png")); return new Uint8Array(await blob.arrayBuffer());
+  }
   return {
     readdir: async (p) => { if (!T[p]) throw new Error("ENOENT: " + p); return T[p].map(strip); },
     stat: async (p) => { const e = p === "/" ? { isDirectory: true, isFile: false, _s: 0, _m: Date.now() } : find(p); if (!e) throw new Error("ENOENT: " + p); return { size: e._s, mtimeMs: e._m, isDirectory: !!e.isDirectory, isFile: !!e.isFile, isSymbolicLink: false }; },
     exists: async (p) => p === "/" || !!find(p),
+    readFile: async (p, enc) => {
+      const e = find(p); if (!e) throw new Error("ENOENT: " + p); const ext = e.name.split(".").pop().toLowerCase();
+      if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].includes(ext)) return demoImage(e.name);
+      if (SAMPLE[ext] || ["css", "html", "py"].includes(ext)) { const s = SAMPLE[ext] || "/* демо */\nbody { margin: 0 }\n"; return enc ? s : new TextEncoder().encode(s); }
+      throw new Error("ENOTSUP: немає попереднього перегляду в демо");
+    },
     mkdir: ro, rename: ro, copyFile: ro, rm: ro, writeFile: ro,
   };
 }
@@ -221,6 +281,7 @@ const fmtSize = (b) => { if (b == null) return "—"; const u = ["Б", "КБ", "
 const pad = (n) => String(n).padStart(2, "0");
 const fmtDate = (ms) => { if (!ms) return ""; const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const parseSize = (s) => { s = s.trim().toLowerCase().replace(",", "."); if (!s) return null; const m = s.match(/^([\d.]+)\s*(b|k|kb|m|mb|g|gb|t|tb|б|кб|мб|гб)?$/); if (!m) return NaN; const k = { "": 1, b: 1, "б": 1, k: 1024, kb: 1024, "кб": 1024, m: 1048576, mb: 1048576, "мб": 1048576, g: 1073741824, gb: 1073741824, "гб": 1073741824, t: 1099511627776, tb: 1099511627776 }[m[2] || ""]; return parseFloat(m[1]) * k; };
+const errMsg = (e) => String(e?.message || e).replace(/^[A-Z]+: ?/, "");
 
 const CATS = {
   images: { label: "Зображення", color: "--f-img", ext: "png jpg jpeg gif webp svg bmp heic tiff ico avif" },
@@ -248,331 +309,419 @@ function globToRe(g) {
   return re;
 }
 function compileMask(str, cs) {
-  const terms = str.split(/[\s;]+/).filter(Boolean);
-  const pos = [], neg = [];
+  const terms = str.split(/[\s;]+/).filter(Boolean); const pos = [], neg = [];
   for (let t of terms) {
     let n = false; if (t[0] === "!" && t.length > 1) { n = true; t = t.slice(1); }
-    const hasGlob = /[*?\[{]/.test(t);
-    const src = hasGlob ? globToRe(t) : ".*" + escRe(t) + ".*";
-    const isPath = t.includes("/");
-    const item = { re: new RegExp("^" + (isPath ? "(?:.*/)?" : "") + src + "$", cs ? "" : "i"), path: isPath };
-    (n ? neg : pos).push(item);
+    const src = /[*?\[{]/.test(t) ? globToRe(t) : ".*" + escRe(t) + ".*"; const isPath = t.includes("/");
+    (n ? neg : pos).push({ re: new RegExp("^" + (isPath ? "(?:.*/)?" : "") + src + "$", cs ? "" : "i"), path: isPath });
   }
   const hit = (list, name, rel) => list.some((x) => x.re.test(x.path ? rel : name));
   const test = (name, rel) => (pos.length === 0 || hit(pos, name, rel)) && !hit(neg, name, rel);
-  test.empty = terms.length === 0;
-  test.words = pos.filter((x) => !x.path).map((x) => x.re);
-  return test;
+  test.empty = terms.length === 0; return test;
 }
 
-/* ---------- стан ---------- */
-const S = {
-  cwd: "", hist: [], hi: -1, entries: [], sel: new Set(), last: -1,
-  sort: { key: "name", dir: 1 }, ff: true, hidden: false, cs: false, rec: false, heavy: true,
-  mask: "", types: new Set(), smin: "", smax: "", date: "0",
-  clip: null, scanTok: 0, loadTok: 0, scanning: false, scanInfo: "", truncated: false,
-};
-try { const saved = JSON.parse(localStorage.getItem("fm-settings") || "{}"); Object.assign(S.sort, saved.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy"]) if (typeof saved[k] === "boolean") S[k] = saved[k]; } catch {}
-const saveSettings = () => { try { localStorage.setItem("fm-settings", JSON.stringify({ sort: S.sort, ff: S.ff, hidden: S.hidden, cs: S.cs, heavy: S.heavy })); } catch {} };
-
 /* ---------- іконки ---------- */
-function icon(e) {
-  const cat = catOf(e); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ico");
+function icon(e, cls = "ico") {
+  const cat = catOf(e); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls);
   if (e.isDir) s.innerHTML = '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2H19.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="var(--folder)"/>';
   else { const col = cat === "other" ? "--f-other" : CATS[cat].color; s.innerHTML = `<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="var(${col})" stroke-width="1.7"/><path d="M14 3v5h5" fill="none" stroke="var(${col})" stroke-width="1.7"/>`; }
   return s;
 }
 
+/* ---------- панелі ---------- */
+const panes = []; let A = null; let split = false;
+const S = { clip: null, drag: null };
+const saveKey = (id) => "fm-pane" + id;
+
+function createPane(id) {
+  const P = { id, cwd: "", hist: [], hi: -1, entries: [], sel: new Set(), last: -1, V: [], rowEls: [],
+    sort: { key: "name", dir: 1 }, ff: true, hidden: false, cs: false, rec: false, heavy: true, fopen: true,
+    mask: "", types: new Set(), smin: "", smax: "", date: "0", maskFn: compileMask("", false),
+    scanTok: 0, loadTok: 0, scanning: false, scanInfo: "", truncated: false, tm: null };
+  try { const s = JSON.parse(localStorage.getItem(saveKey(id)) || "{}"); Object.assign(P.sort, s.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy", "fopen"]) if (typeof s[k] === "boolean") P[k] = s[k]; P.savedCwd = s.cwd; } catch {}
+  const el = $("#paneTpl").content.firstElementChild.cloneNode(true); P.el = el; $("#panes").append(el);
+  const q = (s) => el.querySelector(s); P.q = q; P.list = q(".list");
+  wirePane(P); return P;
+}
+const savePane = (P) => { try { localStorage.setItem(saveKey(P.id), JSON.stringify({ sort: P.sort, ff: P.ff, hidden: P.hidden, cs: P.cs, heavy: P.heavy, fopen: P.fopen, cwd: P.cwd })); } catch {} };
+const visiblePanes = () => (split ? panes : [panes[0]]);
+const otherPane = (P) => (split ? panes[1 - P.id] : null);
+function setActive(P) { A = P; panes.forEach((p) => p.el.classList.toggle("active", split && p === P)); sidebarMark(); updateTop(); }
+
 /* ---------- фільтри та сортування ---------- */
-let maskFn = compileMask("", false);
-function rebuildMask() {
-  try { maskFn = compileMask(S.mask, S.cs); $("#mask").classList.remove("bad"); } catch { maskFn = compileMask("", false); $("#mask").classList.add("bad"); }
-}
-const sizeLim = () => ({ min: parseSize(S.smin), max: parseSize(S.smax) });
-const needStatFilter = () => { const l = sizeLim(); return (l.min != null && !isNaN(l.min)) || (l.max != null && !isNaN(l.max)) || S.date !== "0"; };
-const needScan = () => S.rec && (!maskFn.empty || S.types.size > 0 || needStatFilter());
-function cheapPass(e) {
-  if (!S.hidden && e.name[0] === ".") return false;
-  if (S.types.size && !S.types.has(catOf(e))) return false;
-  return true;
-}
-function passes(e) {
-  if (!cheapPass(e)) return false;
-  if (!maskFn.empty && !maskFn(e.name, e.rel)) return false;
-  const { min, max } = sizeLim();
-  const hasMin = min != null && !isNaN(min), hasMax = max != null && !isNaN(max);
-  if (hasMin || hasMax || S.date !== "0") {
-    if (!e.stat) return false;
-    if ((hasMin || hasMax) && e.isDir) return false;
-    if (hasMin && e.size < min) return false;
-    if (hasMax && e.size > max) return false;
-    if (S.date !== "0") { const d = +S.date; const age = (Date.now() - e.mtime) / 864e5; if (d > 0 ? age > d : age < -d) return false; }
+function rebuildMask(P) { try { P.maskFn = compileMask(P.mask, P.cs); P.q(".mask").classList.remove("bad"); } catch { P.maskFn = compileMask("", false); P.q(".mask").classList.add("bad"); } }
+const sizeLim = (P) => ({ min: parseSize(P.smin), max: parseSize(P.smax) });
+const needStatFilter = (P) => { const l = sizeLim(P); return (l.min != null && !isNaN(l.min)) || (l.max != null && !isNaN(l.max)) || P.date !== "0"; };
+const needScan = (P) => P.rec && (!P.maskFn.empty || P.types.size > 0 || needStatFilter(P));
+const cheapPass = (P, e) => (P.hidden || e.name[0] !== ".") && (!P.types.size || P.types.has(catOf(e)));
+function passes(P, e) {
+  if (!cheapPass(P, e)) return false;
+  if (!P.maskFn.empty && !P.maskFn(e.name, e.rel)) return false;
+  const { min, max } = sizeLim(P); const hasMin = min != null && !isNaN(min), hasMax = max != null && !isNaN(max);
+  if (hasMin || hasMax || P.date !== "0") {
+    if (!e.stat) return false; if ((hasMin || hasMax) && e.isDir) return false;
+    if (hasMin && e.size < min) return false; if (hasMax && e.size > max) return false;
+    if (P.date !== "0") { const d = +P.date, age = (Date.now() - e.mtime) / 864e5; if (d > 0 ? age > d : age < -d) return false; }
   }
   return true;
 }
 const collator = new Intl.Collator("uk", { numeric: true, sensitivity: "base" });
-function view() {
-  const a = S.entries.filter(passes); const { key, dir } = S.sort;
+function view(P) {
+  const a = P.entries.filter((e) => passes(P, e)); const { key, dir } = P.sort;
   a.sort((x, y) => {
-    if (S.ff && x.isDir !== y.isDir) return x.isDir ? -1 : 1;
-    let r = 0;
-    if (key === "name") r = collator.compare(x.name, y.name);
-    else if (key === "size") r = (x.size || 0) - (y.size || 0);
-    else if (key === "mtime") r = (x.mtime || 0) - (y.mtime || 0);
-    else if (key === "type") r = collator.compare(x.isDir ? "" : x.ext, y.isDir ? "" : y.ext);
+    if (P.ff && x.isDir !== y.isDir) return x.isDir ? -1 : 1; let r = 0;
+    if (key === "name") r = collator.compare(x.name, y.name); else if (key === "size") r = (x.size || 0) - (y.size || 0);
+    else if (key === "mtime") r = (x.mtime || 0) - (y.mtime || 0); else if (key === "type") r = collator.compare(x.isDir ? "" : x.ext, y.isDir ? "" : y.ext);
     return (r || collator.compare(x.rel, y.rel)) * dir;
   });
   return a;
 }
 
 /* ---------- відмальовування ---------- */
-let V = [], rowEls = [];
-function highlight(el, text) {
-  const words = maskFn.words || []; const plain = S.mask.split(/[\s;]+/).filter((t) => t && t[0] !== "!" && !/[*?\[{\/]/.test(t));
+function highlight(P, el, text) {
+  const plain = P.mask.split(/[\s;]+/).filter((t) => t && t[0] !== "!" && !/[*?\[{\/]/.test(t));
   if (!plain.length) { el.textContent = text; return; }
-  const re = new RegExp("(" + plain.map(escRe).join("|") + ")", S.cs ? "g" : "gi"); el.textContent = "";
-  let last = 0, m; while ((m = re.exec(text))) { if (m.index > last) el.append(text.slice(last, m.index)); const k = document.createElement("mark"); k.textContent = m[0]; el.append(k); last = m.index + m[0].length; if (!m[0]) break; }
+  const re = new RegExp("(" + plain.map(escRe).join("|") + ")", P.cs ? "g" : "gi"); el.textContent = ""; let last = 0, m;
+  while ((m = re.exec(text))) { if (m.index > last) el.append(text.slice(last, m.index)); const k = document.createElement("mark"); k.textContent = m[0]; el.append(k); last = m.index + m[0].length; if (!m[0]) break; }
   el.append(text.slice(last));
 }
 const LIMIT = 3000;
-function render() {
-  V = view(); const list = $("#list"); list.textContent = ""; rowEls = [];
-  const frag = document.createDocumentFragment();
-  V.slice(0, LIMIT).forEach((e, i) => {
-    const r = document.createElement("div"); r.className = "row"; r.dataset.i = i;
-    if (e.name[0] === ".") r.classList.add("hid");
+function render(P) {
+  P.V = view(P); const list = P.list; list.textContent = ""; P.rowEls = []; const frag = document.createDocumentFragment();
+  P.V.slice(0, LIMIT).forEach((e, i) => {
+    const r = document.createElement("div"); r.className = "row"; r.dataset.i = i; r.draggable = true; if (e.name[0] === ".") r.classList.add("hid");
     const n = document.createElement("div"); n.className = "n"; n.append(icon(e));
-    const t = document.createElement("span"); t.className = "t"; highlight(t, e.name); n.append(t);
-    const sub = e.rel.includes("/") ? parentOf(e.rel) : "";
-    if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
+    const t = document.createElement("span"); t.className = "t"; highlight(P, t, e.name); n.append(t);
+    const sub = e.rel.includes("/") ? parentOf(e.rel) : ""; if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
     const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? "—" : e.stat ? fmtSize(e.size) : "";
     const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
-    const ty = document.createElement("div"); ty.className = "c"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
-    r.append(n, sz, dt, ty); frag.append(r); rowEls.push(r);
+    const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
+    r.append(n, sz, dt, ty); frag.append(r); P.rowEls.push(r);
   });
   list.append(frag);
-  $("#empty").style.display = V.length ? "none" : "block"; list.style.display = V.length ? "block" : "none";
-  document.querySelectorAll("#head div").forEach((h) => { h.querySelector(".arr").textContent = h.dataset.k === S.sort.key ? (S.sort.dir > 0 ? "▲" : "▼") : ""; });
-  paintSel(); paintCut(); status();
+  P.q(".empty").style.display = P.V.length ? "none" : "block"; list.style.display = P.V.length ? "block" : "none";
+  P.el.querySelectorAll(".head div").forEach((h) => { h.querySelector(".arr").textContent = h.dataset.k === P.sort.key ? (P.sort.dir > 0 ? "▲" : "▼") : ""; });
+  paintSel(P); paintCut();
 }
-function paintSel() { rowEls.forEach((r, i) => r.classList.toggle("sel", S.sel.has(V[i].path))); status(); }
-function paintCut() { rowEls.forEach((r, i) => r.classList.toggle("cut", !!S.clip && S.clip.mode === "cut" && S.clip.paths.includes(V[i].path))); }
-function status() {
-  const total = S.entries.length;
-  $("#stCount").textContent = `${V.length}${V.length !== total ? " з " + total : ""} елем.` + (V.length > LIMIT ? ` (показано ${LIMIT})` : "");
-  const sel = V.filter((e) => S.sel.has(e.path));
-  $("#stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir ? 0 : e.size || 0), 0)) : "") : "";
-  $("#stScan").textContent = S.scanning ? "Пошук… " + S.scanInfo : S.truncated ? "Результат обмежено — уточніть маску" : S.scanInfo;
+function paintSel(P) { P.rowEls.forEach((r, i) => r.classList.toggle("sel", P.sel.has(P.V[i].path))); status(P); }
+function paintCut() { panes.forEach((P) => P.rowEls.forEach((r, i) => r.classList.toggle("cut", !!S.clip && S.clip.mode === "cut" && S.clip.paths.includes(P.V[i]?.path)))); }
+function status(P) {
+  const total = P.entries.length;
+  P.q(".stCount").textContent = `${P.V.length}${P.V.length !== total ? " з " + total : ""} елем.` + (P.V.length > LIMIT ? ` (показано ${LIMIT})` : "");
+  const sel = P.V.filter((e) => P.sel.has(e.path));
+  P.q(".stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir ? 0 : e.size || 0), 0)) : "") : "";
+  P.q(".stScan").textContent = P.scanning ? "Пошук… " + P.scanInfo : P.truncated ? "Результат обмежено — уточніть маску" : P.scanInfo;
 }
 function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), err ? 5000 : 2200); }
-const errMsg = (e) => String(e?.message || e).replace(/^[A-Z]+: ?/, "");
+function updateTop() {
+  $("#btnSplit").classList.toggle("on", split);
+  for (const id of ["#btnCopy", "#btnMove"]) $(id).style.display = split ? "" : "none";
+}
+function filterBadge(P) {
+  const n = P.types.size + (P.smin ? 1 : 0) + (P.smax ? 1 : 0) + (P.date !== "0" ? 1 : 0) + (P.hidden ? 1 : 0);
+  const b = P.q(".fbtn"); b.textContent = "Фільтри" + (n ? " · " + n : ""); b.classList.toggle("on", P.fopen); P.q(".bar3").style.display = P.fopen ? "flex" : "none";
+}
 
 /* ---------- завантаження каталогу ---------- */
 function mkEntry(root, path, d) {
   const rel = norm(path).slice(norm(root).replace(/\/+$/, "").length + 1);
   return { name: d.name, path, rel: rel || d.name, isDir: d.isDirectory, isLink: d.isSymbolicLink, ext: d.isDirectory ? "" : extOf(d.name), stat: false, size: 0, mtime: 0 };
 }
-async function statBatch(list, tok, getTok) {
+async function statBatch(P, list, tok, getTok) {
   let i = 0, since = 0;
   const worker = async () => {
     while (i < list.length && getTok() === tok) {
       const e = list[i++];
       try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; e.size = st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await fs.lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
-      e.stat = true;
-      if (++since >= 400) { since = 0; render(); }
+      e.stat = true; if (++since >= 400) { since = 0; render(P); }
     }
   };
   await Promise.all(Array.from({ length: 24 }, worker));
 }
-async function load(path, opts = {}) {
+async function load(P, path, opts = {}) {
   path = norm(path); if (path.length > 1) path = path.replace(/\/+$/, "") || "/"; if (/^[A-Za-z]:$/.test(path)) path += "/";
-  const tok = ++S.loadTok; S.scanTok++; S.scanning = false;
-  let list;
-  try { list = await fs.readdir(path); } catch (e) { toast("Не вдалося відкрити «" + path + "»: " + errMsg(e), true); $("#path").value = S.cwd; return false; }
-  if (tok !== S.loadTok) return;
-  if (opts.push !== false && path !== S.cwd) { S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(path); S.hi = S.hist.length - 1; }
-  S.cwd = path; S.entries = list.map((d) => mkEntry(path, join(path, d.name), d)); S.sel = new Set(opts.select || []); S.last = -1; S.truncated = false; S.scanInfo = "";
-  $("#path").value = path; try { localStorage.setItem("fm-last", path); } catch {}
-  $("#list").scrollTop = 0; navButtons(); sidebarMark(); render();
-  if (needScan()) { startScan(); return; }
-  await statBatch(S.entries, tok, () => S.loadTok); if (tok === S.loadTok) render();
+  const tok = ++P.loadTok; P.scanTok++; P.scanning = false; let list;
+  try { list = await fs.readdir(path); } catch (e) { toast("Не вдалося відкрити «" + path + "»: " + errMsg(e), true); P.q(".path").value = P.cwd; return false; }
+  if (tok !== P.loadTok) return;
+  if (opts.push !== false && path !== P.cwd) { P.hist = P.hist.slice(0, P.hi + 1); P.hist.push(path); P.hi = P.hist.length - 1; }
+  P.cwd = path; P.entries = list.map((d) => mkEntry(path, join(path, d.name), d)); P.sel = new Set(opts.select || []); P.last = -1; P.truncated = false; P.scanInfo = "";
+  P.q(".path").value = path; savePane(P); P.list.scrollTop = 0; navButtons(P); if (P === A) sidebarMark(); render(P);
+  if (needScan(P)) { startScan(P); return; }
+  await statBatch(P, P.entries, tok, () => P.loadTok); if (tok === P.loadTok) render(P);
 }
-const reload = (select) => load(S.cwd, { push: false, select });
+const reload = (P, select) => load(P, P.cwd, { push: false, select });
 
-/* ---------- рекурсивний пошук ---------- */
-async function startScan() {
-  const tok = ++S.scanTok; S.scanning = true; S.truncated = false; S.scanInfo = "";
-  const root = S.cwd; const found = []; let seen = 0, t0 = Date.now(), tl = 0; const MAXSEEN = 300000, MAXFOUND = 5000;
-  const queue = [root];
-  S.entries = []; S.sel.clear(); render();
+async function startScan(P) {
+  const tok = ++P.scanTok; P.scanning = true; P.truncated = false; P.scanInfo = "";
+  const root = P.cwd; const found = []; let seen = 0, t0 = Date.now(), tl = 0; const MAXSEEN = 300000, MAXFOUND = 5000; const queue = [root];
+  P.entries = []; P.sel.clear(); render(P);
   try {
-    while (queue.length && S.scanTok === tok && seen < MAXSEEN && found.length < MAXFOUND) {
+    while (queue.length && P.scanTok === tok && seen < MAXSEEN && found.length < MAXFOUND) {
       const batch = queue.splice(0, 8);
       const res = await Promise.all(batch.map((d) => fs.readdir(d).then((l) => [d, l], () => [d, []])));
       for (const [d, l] of res) for (const x of l) {
         seen++; const path = join(d, x.name);
-        if (x.isDirectory && !x.isSymbolicLink && !(S.heavy && HEAVY.has(x.name))) queue.push(path);
-        const e = mkEntry(root, path, x);
-        if (cheapPass(e) && (maskFn.empty || maskFn(e.name, e.rel))) found.push(e);
+        if (x.isDirectory && !x.isSymbolicLink && !(P.heavy && HEAVY.has(x.name))) queue.push(path);
+        const e = mkEntry(root, path, x); if (cheapPass(P, e) && (P.maskFn.empty || P.maskFn(e.name, e.rel))) found.push(e);
       }
-      if (Date.now() - tl > 250) { tl = Date.now(); S.scanInfo = `знайдено ${found.length}, переглянуто ${seen}`; S.entries = found.slice(); render(); await new Promise((r) => setTimeout(r)); }
+      if (Date.now() - tl > 250) { tl = Date.now(); P.scanInfo = `знайдено ${found.length}, переглянуто ${seen}`; P.entries = found.slice(); render(P); await new Promise((r) => setTimeout(r)); }
     }
   } catch (e) { toast("Помилка пошуку: " + errMsg(e), true); }
-  if (S.scanTok !== tok) return;
-  S.truncated = found.length >= MAXFOUND || seen >= MAXSEEN; S.entries = found.slice(0, MAXFOUND);
-  S.scanInfo = `знайдено ${found.length}, переглянуто ${seen}, ${((Date.now() - t0) / 1000).toFixed(1)} с`;
-  render();
-  await statBatch(S.entries, tok, () => S.scanTok);
-  if (S.scanTok === tok) { S.scanning = false; render(); }
+  if (P.scanTok !== tok) return;
+  P.truncated = found.length >= MAXFOUND || seen >= MAXSEEN; P.entries = found.slice(0, MAXFOUND);
+  P.scanInfo = `знайдено ${found.length}, переглянуто ${seen}, ${((Date.now() - t0) / 1000).toFixed(1)} с`; render(P);
+  await statBatch(P, P.entries, tok, () => P.scanTok);
+  if (P.scanTok === tok) { P.scanning = false; render(P); }
 }
-function refilter() { rebuildMask(); if (needScan()) startScan(); else if (S.scanning || (S.rec && S.entries.some((e) => e.rel.includes("/")))) { S.scanTok++; S.scanning = false; reload(); } else render(); }
+function refilter(P) { rebuildMask(P); filterBadge(P); if (needScan(P)) startScan(P); else if (P.scanning || (P.rec && P.entries.some((e) => e.rel.includes("/")))) { P.scanTok++; P.scanning = false; reload(P); } else render(P); }
 
 /* ---------- навігація ---------- */
-function navButtons() { $("#back").disabled = S.hi <= 0; $("#fwd").disabled = S.hi >= S.hist.length - 1; $("#up").disabled = parentOf(S.cwd) === S.cwd; }
-const goBack = () => { if (S.hi > 0) { S.hi--; load(S.hist[S.hi], { push: false }); } };
-const goFwd = () => { if (S.hi < S.hist.length - 1) { S.hi++; load(S.hist[S.hi], { push: false }); } };
-const goUp = () => { const p = parentOf(S.cwd); if (p !== S.cwd) load(p, { select: [S.cwd] }); };
-function openEntry(e) { if (e.isDir) load(e.path); else shell.openPath(e.path).catch((x) => toast("Не вдалося відкрити: " + errMsg(x), true)); }
+function navButtons(P) { P.q(".back").disabled = P.hi <= 0; P.q(".fwd").disabled = P.hi >= P.hist.length - 1; P.q(".up").disabled = parentOf(P.cwd) === P.cwd; }
+const goBack = (P) => { if (P.hi > 0) { P.hi--; load(P, P.hist[P.hi], { push: false }); } };
+const goFwd = (P) => { if (P.hi < P.hist.length - 1) { P.hi++; load(P, P.hist[P.hi], { push: false }); } };
+const goUp = (P) => { const p = parentOf(P.cwd); if (p !== P.cwd) load(P, p, { select: [P.cwd] }); };
+function openEntry(P, e) { if (e.isDir) load(P, e.path); else shell.openPath(e.path).catch((x) => toast("Не вдалося відкрити: " + errMsg(x), true)); }
 
 /* ---------- бічна панель ---------- */
-let places = [];
 async function buildSide() {
   const side = $("#side"); side.textContent = "";
-  const home = HOME; const defs = [["Домівка", home], ["Робочий стіл", "Desktop"], ["Документи", "Documents"], ["Завантаження", "Downloads"], ["Зображення", "Pictures"], ["Музика", "Music"], [isWin ? "Відео" : "Фільми", isWin ? "Videos" : "Movies"]];
-  places = [];
-  for (const [label, rel] of defs) { const p = rel === home ? home : join(home, rel); if (rel === home || await fs.exists(p).catch(() => false)) places.push([label, p]); }
+  const defs = [["Домівка", HOME], ["Робочий стіл", "Desktop"], ["Документи", "Documents"], ["Завантаження", "Downloads"], ["Зображення", "Pictures"], ["Музика", "Music"], [isWin ? "Відео" : "Фільми", isWin ? "Videos" : "Movies"]];
   const h = document.createElement("h4"); h.textContent = "Місця"; side.append(h);
-  const add = (label, p) => { const d = document.createElement("div"); d.className = "place"; d.dataset.p = p; const s = icon({ isDir: true }); d.append(s, document.createTextNode(label)); d.title = p; d.onclick = () => load(p); side.append(d); };
-  places.forEach(([l, p]) => add(l, p));
-  const h2 = document.createElement("h4"); h2.textContent = "Комп'ютер"; side.append(h2);
-  add(isWin ? "Диск C:" : "Корінь /", isWin ? "C:/" : "/");
-  sidebarMark();
+  const add = (label, p) => { const d = document.createElement("div"); d.className = "place"; d.dataset.p = p; d.append(icon({ isDir: true }), document.createTextNode(label)); d.title = p; d.onclick = () => load(A, p); side.append(d); };
+  for (const [label, rel] of defs) { const p = rel === HOME ? HOME : join(HOME, rel); if (rel === HOME || (await fs.exists(p).catch(() => false))) add(label, p); }
+  const h2 = document.createElement("h4"); h2.textContent = "Комп'ютер"; side.append(h2); add(isWin ? "Диск C:" : "Корінь /", isWin ? "C:/" : "/"); sidebarMark();
 }
-function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", p.dataset.p === S.cwd)); }
+function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", !!A && p.dataset.p === A.cwd)); }
 
 /* ---------- діалоги ---------- */
-function ask({ title, text = "", input = null, ok = "OK", danger = false, cancel = true }) {
+function ask({ title, text = "", input = null, ok = "OK", danger = false }) {
   return new Promise((res) => {
     $("#dTitle").textContent = title; $("#dText").textContent = text; $("#dText").style.display = text ? "block" : "none";
     const inp = $("#dInput"); inp.style.display = input != null ? "block" : "none"; if (input != null) inp.value = input;
-    const okb = $("#dOk"); okb.textContent = ok; okb.className = "ok" + (danger ? " danger" : ""); $("#dCancel").style.display = cancel ? "" : "none";
-    const back = $("#dlgBack"); back.style.display = "grid";
-    const done = (v) => { back.style.display = "none"; okb.onclick = $("#dCancel").onclick = inp.onkeydown = null; $("#list").focus(); res(v); };
-    okb.onclick = () => done(input != null ? inp.value.trim() : true);
-    $("#dCancel").onclick = () => done(null);
+    const okb = $("#dOk"); okb.textContent = ok; okb.className = "ok" + (danger ? " danger" : ""); const back = $("#dlgBack"); back.style.display = "grid";
+    const done = (v) => { back.style.display = "none"; okb.onclick = $("#dCancel").onclick = inp.onkeydown = null; A?.list.focus(); res(v); };
+    okb.onclick = () => done(input != null ? inp.value.trim() : true); $("#dCancel").onclick = () => done(null);
     inp.onkeydown = (e) => { if (e.key === "Enter") okb.click(); if (e.key === "Escape") done(null); e.stopPropagation(); };
     if (input != null) { inp.focus(); const dot = input.lastIndexOf("."); inp.setSelectionRange(0, dot > 0 ? dot : input.length); } else okb.focus();
   });
 }
 
 /* ---------- операції з файлами ---------- */
-const selected = () => V.filter((e) => S.sel.has(e.path));
+const selected = (P) => P.V.filter((e) => P.sel.has(e.path));
 const demoGuard = () => { if (DEMO) { toast("У демо-режимі зміни вимкнено. Встановіть застосунок.", true); return true; } return false; };
 async function uniqueIn(dir, name) { let t = join(dir, name); if (!(await fs.exists(t))) return t; const i = name.lastIndexOf("."); const b = i > 0 ? name.slice(0, i) : name, x = i > 0 ? name.slice(i) : ""; for (let n = 1; ; n++) { t = join(dir, `${b} (копія${n > 1 ? " " + n : ""})${x}`); if (!(await fs.exists(t))) return t; } }
 async function copyRec(src, dst) { const st = await fs.lstat(src); if (st.isDirectory) { await fs.mkdir(dst, { recursive: true }); for (const e of await fs.readdir(src)) await copyRec(join(src, e.name), join(dst, e.name)); } else await fs.copyFile(src, dst); }
-function doCopy(mode) { const s = selected(); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Вирізано: " : "Скопійовано: ") + s.length); }
-async function doPaste() {
-  if (demoGuard() || !S.clip) return; const names = []; let n = 0;
-  for (const p of S.clip.paths) {
+function doCopy(P, mode) { const s = selected(P); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Вирізано: " : "Скопійовано: ") + s.length); }
+async function transfer(mode, paths, dst) {
+  if (demoGuard() || !paths.length) return; const names = []; let n = 0;
+  for (const p of paths) {
     try {
-      const name = baseOf(p); if (S.clip.mode === "cut" && parentOf(p) === S.cwd) continue;
-      if (norm(S.cwd).startsWith(norm(p) + "/")) { toast("Не можна вставити папку саму в себе: " + name, true); continue; }
-      const target = await uniqueIn(S.cwd, name);
-      if (S.clip.mode === "copy") await copyRec(p, target);
+      const name = baseOf(p); if (mode === "move" && parentOf(p) === dst) continue;
+      if (norm(dst) === norm(p) || norm(dst).startsWith(norm(p) + "/")) { toast("Не можна покласти папку саму в себе: " + name, true); continue; }
+      const target = await uniqueIn(dst, name);
+      if (mode === "copy") await copyRec(p, target);
       else { try { await fs.rename(p, target); } catch (e) { if (!/EXDEV/.test(String(e.message))) throw e; await copyRec(p, target); await shell.trashItem(p); } }
       names.push(target); n++;
     } catch (e) { toast(`«${baseOf(p)}»: ${errMsg(e)}`, true); }
   }
-  if (S.clip.mode === "cut") S.clip = null;
-  await reload(names); if (n) toast("Вставлено: " + n);
+  for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
+  if (n) toast((mode === "copy" ? "Скопійовано: " : "Переміщено: ") + n);
 }
-async function doRename() {
-  const s = selected(); if (s.length !== 1 || demoGuard()) return; const e = s[0];
+async function doPaste(P) { if (!S.clip) return; const c = S.clip; if (c.mode === "cut") S.clip = null; await transfer(c.mode === "cut" ? "move" : "copy", c.paths, P.cwd); paintCut(); }
+function toOther(P, mode) { const O = otherPane(P); if (!O) return toast("Увімкніть дві панелі", true); const s = selected(P); if (!s.length) return toast("Спочатку виберіть файли", true); transfer(mode, s.map((e) => e.path), O.cwd); }
+async function doRename(P) {
+  const s = selected(P); if (s.length !== 1 || demoGuard()) return; const e = s[0];
   const nn = await ask({ title: "Перейменувати", input: e.name, ok: "Перейменувати" }); if (!nn || nn === e.name) return;
   if (/[\\/]/.test(nn)) return toast("Назва не може містити / або \\", true);
   const target = join(parentOf(e.path), nn);
-  try { if (await fs.exists(target)) return toast("Файл із такою назвою вже є", true); await fs.rename(e.path, target); await reload([target]); } catch (x) { toast(errMsg(x), true); }
+  try { if (await fs.exists(target)) return toast("Файл із такою назвою вже є", true); await fs.rename(e.path, target); for (const Q of visiblePanes()) await reload(Q, Q === P ? [target] : undefined); } catch (x) { toast(errMsg(x), true); }
 }
-async function doNewDir() {
+async function doNewDir(P) {
   if (demoGuard()) return; const name = await ask({ title: "Нова папка", input: "Нова папка", ok: "Створити" }); if (!name) return;
   if (/[\\/]/.test(name)) return toast("Назва не може містити / або \\", true);
-  const t = join(S.cwd, name); try { if (await fs.exists(t)) return toast("Така папка вже є", true); await fs.mkdir(t); await reload([t]); } catch (x) { toast(errMsg(x), true); }
+  const t = join(P.cwd, name); try { if (await fs.exists(t)) return toast("Така папка вже є", true); await fs.mkdir(t); for (const Q of visiblePanes()) await reload(Q, Q === P ? [t] : undefined); } catch (x) { toast(errMsg(x), true); }
 }
-async function doTrash() {
-  const s = selected(); if (!s.length || demoGuard()) return;
+async function doTrash(P) {
+  const s = selected(P); if (!s.length || demoGuard()) return;
   const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… і ще ${s.length - 8}` : "");
   const ok = await ask({ title: s.length === 1 ? "Перемістити в кошик?" : `Перемістити в кошик (${s.length})?`, text: list + "\n\nЇх можна буде відновити з кошика.", ok: "У кошик", danger: true }); if (!ok) return;
   let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`«${e.name}»: ${errMsg(x)}`, true); } }
-  await reload(); if (n) toast("У кошику: " + n);
+  for (const Q of visiblePanes()) await reload(Q); if (n) toast("У кошику: " + n);
 }
 const revealLabel = isWin ? "Показати у Провіднику" : osPlatform === "darwin" ? "Показати у Finder" : "Показати у папці";
-async function revealInFolder(e) { S.mask = ""; $("#mask").value = ""; $("#clearMask").style.display = "none"; maskFn = compileMask("", false); S.types.clear(); paintTypes(); await load(parentOf(e.path), { select: [e.path] }); }
+async function revealInFolder(P, e) { P.mask = ""; P.q(".mask").value = ""; P.q(".clearMask").style.display = "none"; P.types.clear(); paintTypes(P); rebuildMask(P); await load(P, parentOf(e.path), { select: [e.path] }); }
 
-/* ---------- події: список ---------- */
-$("#list").addEventListener("mousedown", (ev) => {
-  const row = ev.target.closest(".row"); if (!row) { if (ev.target.id === "list") { S.sel.clear(); paintSel(); } return; }
-  const i = +row.dataset.i, e = V[i]; if (ev.button === 2 && S.sel.has(e.path)) return;
-  if (ev.shiftKey && S.last >= 0) { const [a, b] = [Math.min(S.last, i), Math.max(S.last, i)]; if (!(ev.metaKey || ev.ctrlKey)) S.sel.clear(); for (let k = a; k <= b; k++) S.sel.add(V[k].path); }
-  else if (ev.metaKey || ev.ctrlKey) { S.sel.has(e.path) ? S.sel.delete(e.path) : S.sel.add(e.path); S.last = i; }
-  else { S.sel = new Set([e.path]); S.last = i; }
-  paintSel();
-});
-$("#list").addEventListener("dblclick", (ev) => { const row = ev.target.closest(".row"); if (row) openEntry(V[+row.dataset.i]); });
-$("#list").addEventListener("contextmenu", (ev) => {
-  ev.preventDefault(); if (!desktop?.Menu) return;
-  const row = ev.target.closest(".row"); if (row) { const e = V[+row.dataset.i]; if (!S.sel.has(e.path)) { S.sel = new Set([e.path]); S.last = +row.dataset.i; paintSel(); } }
-  const s = selected(), one = s.length === 1 ? s[0] : null;
-  const items = [];
-  if (one) items.push({ label: one.isDir ? "Відкрити папку" : "Відкрити", click: () => openEntry(one) }, { label: revealLabel, click: () => (S.rec && one.rel.includes("/") ? revealInFolder(one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
-  if (s.length) items.push({ label: "Копіювати", click: () => doCopy("copy") }, { label: "Вирізати", click: () => doCopy("cut") });
-  items.push({ label: "Вставити", enabled: !!S.clip, click: doPaste });
-  if (one) items.push({ type: "separator" }, { label: "Перейменувати", click: doRename }, { label: "Копіювати шлях", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Шлях скопійовано"), () => toast(one.path)) });
-  if (s.length) items.push({ type: "separator" }, { label: "У кошик", click: doTrash });
-  items.push({ type: "separator" }, { label: "Нова папка", click: doNewDir });
-  desktop.Menu.popup(items).catch(() => {});
-});
+/* ---------- Quick Look ---------- */
+const QL = { open: false, tok: 0, url: null, path: null };
+const IMG = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", ico: "image/x-icon", avif: "image/avif" };
+const VID = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/mp4", ogv: "video/ogg" };
+const AUD = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", flac: "audio/flac" };
+const TXT = new Set("txt md markdown json csv tsv log xml html htm css js mjs ts jsx tsx py rb go rs java c cpp h hpp sh bash zsh yml yaml toml ini conf env sql php swift kt gitignore rtf tex srt vtt".split(" "));
+const MAX = { img: 80e6, media: 300e6, text: 2e6, pdf: 60e6 };
+function qlTarget() { if (!A) return null; const s = selected(A); if (!s.length) return null; return A.V[A.last] && A.sel.has(A.V[A.last].path) ? A.V[A.last] : s[0]; }
+function qlRevoke() { if (QL.url) { URL.revokeObjectURL(QL.url); QL.url = null; } }
+function qlCard(e, note) {
+  const d = document.createElement("div"); d.className = "card"; d.append(icon(e, ""));
+  const b = document.createElement("b"); b.textContent = e.name; d.append(b);
+  const l = document.createElement("div"); l.textContent = note || "Попередній перегляд недоступний"; d.append(l);
+  const l2 = document.createElement("div"); l2.textContent = "Enter — відкрити у програмі"; l2.style.marginTop = "6px"; d.append(l2); return d;
+}
+async function loadPdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload = res; s.onerror = () => rej(new Error("pdf.js")); document.head.append(s); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; return window.pdfjsLib;
+}
+async function qlShow(e) {
+  const tok = ++QL.tok; QL.path = e.path; qlRevoke(); const body = $("#qlBody"); body.textContent = "";
+  $("#qlName").textContent = e.name; $("#qlMeta").textContent = [e.isDir ? "Папка" : (e.ext || "файл").toUpperCase(), e.stat && !e.isDir ? fmtSize(e.size) : "", e.stat ? fmtDate(e.mtime) : "", e.path].filter(Boolean).join(" · ");
+  const ic = icon(e); ic.style.width = ic.style.height = "26px"; $("#qlIcon").textContent = ""; $("#qlIcon").append(ic);
+  const set = (node) => { if (tok === QL.tok) { body.textContent = ""; body.append(node); } };
+  const loading = document.createElement("div"); loading.className = "card"; loading.textContent = "Завантаження…"; body.append(loading);
+  try {
+    if (e.isDir) { let n = "?"; try { n = (await fs.readdir(e.path)).length; } catch {} return set(qlCard(e, "Елементів усередині: " + n)); }
+    const ext = e.ext; const size = e.stat ? e.size : (await fs.stat(e.path)).size;
+    const blobOf = async (type, max) => { if (size > max) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) throw new Error("stale"); QL.url = URL.createObjectURL(new Blob([u8], { type })); return u8; };
+    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.className = "checker"; im.onerror = () => set(qlCard(e, "Не вдалося показати зображення")); return set(im); }
+    if (VID[ext]) { await blobOf(VID[ext], MAX.media); const v = document.createElement("video"); v.src = QL.url; v.controls = true; v.autoplay = true; v.onerror = () => set(qlCard(e, "Цей формат відео не підтримується в перегляді")); return set(v); }
+    if (AUD[ext]) { await blobOf(AUD[ext], MAX.media); const a = document.createElement("audio"); a.src = QL.url; a.controls = true; a.autoplay = true; a.onerror = () => set(qlCard(e, "Цей формат аудіо не підтримується в перегляді")); return set(a); }
+    if (ext === "pdf") {
+      if (size > MAX.pdf) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return;
+      const lib = await loadPdfJs(); const doc = await Promise.race([lib.getDocument({ data: u8 }).promise, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 20000))]);
+      const wrap = document.createElement("div"); wrap.className = "pdf"; set(wrap);
+      const pages = Math.min(doc.numPages, 12);
+      for (let i = 1; i <= pages && tok === QL.tok; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 1.4 }); const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; wrap.append(c); await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }
+      if (doc.numPages > pages && tok === QL.tok) { const m = document.createElement("div"); m.className = "card"; m.textContent = `Показано ${pages} із ${doc.numPages} сторінок`; wrap.append(m); }
+      return;
+    }
+    let isText = TXT.has(ext);
+    if (!isText && !EXT2CAT[ext] && size <= 512e3 && size > 0) { const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return; isText = !u8.subarray(0, 4096).includes(0); if (isText) return showText(u8); }
+    if (isText) { if (size > MAX.text) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return; return showText(u8); }
+    set(qlCard(e));
+    function showText(u8) { const pre = document.createElement("pre"); let s = new TextDecoder("utf-8", { fatal: false }).decode(u8); if (s.length > 400000) s = s.slice(0, 400000) + "\n… (обрізано)"; pre.textContent = s; set(pre); }
+  } catch (x) {
+    if (tok !== QL.tok || x.message === "stale") return;
+    set(qlCard(e, /EFBIG/.test(x.message) ? "Файл завеликий для швидкого перегляду" : x.message === "pdf.js" || x.message === "timeout" ? "Перегляд PDF тут недоступний" : "Не вдалося прочитати: " + errMsg(x)));
+  }
+}
+function qlOpen() { const e = qlTarget(); if (!e) return toast("Виберіть файл і натисніть Пробіл"); QL.open = true; $("#ql").style.display = "grid"; qlShow(e); }
+function qlClose() { QL.open = false; QL.tok++; qlRevoke(); $("#ql").style.display = "none"; $("#qlBody").textContent = ""; A?.list.focus(); }
+function qlMove(d) {
+  const P = A; if (!P.V.length) return; let i = P.V.findIndex((e) => e.path === QL.path); i = Math.max(0, Math.min(P.V.length - 1, (i < 0 ? 0 : i) + d)); const e = P.V[i];
+  P.sel = new Set([e.path]); P.last = i; paintSel(P); P.rowEls[i]?.scrollIntoView({ block: "nearest" }); qlShow(e);
+}
+$("#qlClose").onclick = qlClose; $("#qlOpen").onclick = () => { const e = qlTarget(); if (e) openEntry(A, e); }; $("#btnQL").onclick = () => (QL.open ? qlClose() : qlOpen());
+$("#ql").addEventListener("mousedown", (ev) => { if (ev.target.id === "ql") qlClose(); });
 
-/* ---------- події: панелі ---------- */
-$("#back").onclick = goBack; $("#fwd").onclick = goFwd; $("#up").onclick = goUp; $("#refresh").onclick = () => (needScan() ? startScan() : reload()); $("#newDir").onclick = doNewDir;
-$("#path").onkeydown = (e) => { if (e.key === "Enter") { let p = $("#path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(p).then((ok) => ok !== false && $("#list").focus()); } if (e.key === "Escape") { $("#path").value = S.cwd; $("#list").focus(); } };
-document.querySelectorAll("#head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; saveSettings(); render(); }));
+/* ---------- події панелі ---------- */
+function paintTypes(P) { P.el.querySelectorAll(".types button").forEach((b) => b.classList.toggle("on", P.types.has(b.dataset.t))); }
+function wirePane(P) {
+  const q = P.q, list = P.list;
+  q(".back").onclick = () => goBack(P); q(".fwd").onclick = () => goFwd(P); q(".up").onclick = () => goUp(P);
+  q(".refresh").onclick = () => reload(P); q(".newDir").onclick = () => doNewDir(P);
+  q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => ok !== false && list.focus()); } if (e.key === "Escape") { q(".path").value = P.cwd; list.focus(); } };
+  P.el.addEventListener("mousedown", () => { if (A !== P) setActive(P); }, true);
+  P.el.querySelectorAll(".head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; P.sort = { key: k, dir: P.sort.key === k ? -P.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; savePane(P); render(P); }));
+  const onMask = () => { P.mask = q(".mask").value; q(".clearMask").style.display = P.mask ? "block" : "none"; rebuildMask(P); clearTimeout(P.tm); P.tm = setTimeout(() => refilter(P), P.rec ? 320 : 100); };
+  q(".mask").oninput = onMask; q(".clearMask").onclick = () => { q(".mask").value = ""; onMask(); q(".mask").focus(); };
+  const flag = (sel, key, after) => { const b = q(sel); b.classList.toggle("on", P[key]); b.onclick = () => { P[key] = !P[key]; b.classList.toggle("on", P[key]); savePane(P); after ? after() : render(P); }; };
+  flag(".cs", "cs", () => { rebuildMask(P); refilter(P); }); flag(".rec", "rec", () => refilter(P)); flag(".hidden", "hidden", () => refilter(P)); flag(".ff", "ff"); flag(".heavy", "heavy", () => needScan(P) && startScan(P));
+  q(".fbtn").onclick = () => { P.fopen = !P.fopen; savePane(P); filterBadge(P); };
+  q(".helpBtn").onclick = () => { const h = q(".help"); h.style.display = h.style.display === "block" ? "none" : "block"; };
+  const box = q(".types");
+  for (const [k, label] of [["folders", "Папки"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { P.types.has(k) ? P.types.delete(k) : P.types.add(k); paintTypes(P); refilter(P); }; box.append(b); }
+  const checkSize = () => { for (const s of [".smin", ".smax"]) q(s).classList.toggle("bad", isNaN(parseSize(q(s).value))); P.smin = q(".smin").value; P.smax = q(".smax").value; };
+  for (const s of [".smin", ".smax"]) q(s).oninput = () => { checkSize(); clearTimeout(P.tm); P.tm = setTimeout(() => refilter(P), 250); };
+  q(".date").onchange = () => { P.date = q(".date").value; refilter(P); };
+  q(".reset").onclick = () => { q(".mask").value = ""; P.mask = ""; P.types.clear(); q(".smin").value = q(".smax").value = ""; P.smin = P.smax = ""; q(".date").value = "0"; P.date = "0"; q(".clearMask").style.display = "none"; paintTypes(P); refilter(P); };
 
-let tm; const onMask = () => { S.mask = $("#mask").value; $("#clearMask").style.display = S.mask ? "block" : "none"; rebuildMask(); clearTimeout(tm); tm = setTimeout(refilter, S.rec ? 320 : 100); };
-$("#mask").oninput = onMask;
-$("#clearMask").onclick = () => { $("#mask").value = ""; onMask(); $("#mask").focus(); };
-const flag = (btn, key, after) => { $(btn).onclick = () => { S[key] = !S[key]; $(btn).classList.toggle("on", S[key]); saveSettings(); after ? after() : render(); }; $(btn).classList.toggle("on", S[key]); };
-flag("#cs", "cs", () => { rebuildMask(); refilter(); }); flag("#rec", "rec", refilter); flag("#hidden", "hidden", refilter); flag("#ff", "ff"); flag("#heavy", "heavy", () => needScan() && startScan());
-$("#helpBtn").onclick = () => { const h = $("#help"); h.style.display = h.style.display === "block" ? "none" : "block"; };
-function paintTypes() { document.querySelectorAll("#types button").forEach((b) => b.classList.toggle("on", S.types.has(b.dataset.t))); }
-{ const box = $("#types"); box.style.display = "flex"; box.style.gap = "4px"; box.style.flexWrap = "wrap";
-  for (const [k, label] of [["folders", "Папки"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { S.types.has(k) ? S.types.delete(k) : S.types.add(k); paintTypes(); refilter(); }; box.append(b); } }
-const checkSize = () => { for (const id of ["#smin", "#smax"]) $(id).classList.toggle("bad", isNaN(parseSize($(id).value))); S.smin = $("#smin").value; S.smax = $("#smax").value; };
-for (const id of ["#smin", "#smax"]) $(id).oninput = () => { checkSize(); clearTimeout(tm); tm = setTimeout(refilter, 250); };
-$("#date").onchange = () => { S.date = $("#date").value; refilter(); };
-$("#reset").onclick = () => { $("#mask").value = ""; S.mask = ""; S.types.clear(); $("#smin").value = $("#smax").value = ""; S.smin = S.smax = ""; $("#date").value = "0"; S.date = "0"; $("#clearMask").style.display = "none"; paintTypes(); checkSize(); refilter(); };
+  list.addEventListener("mousedown", (ev) => {
+    const row = ev.target.closest(".row"); if (!row) { if (ev.target === list) { P.sel.clear(); paintSel(P); } return; }
+    const i = +row.dataset.i, e = P.V[i]; if (ev.button === 2 && P.sel.has(e.path)) return;
+    if (ev.shiftKey && P.last >= 0) { const [a, b] = [Math.min(P.last, i), Math.max(P.last, i)]; if (!(ev.metaKey || ev.ctrlKey)) P.sel.clear(); for (let k = a; k <= b; k++) P.sel.add(P.V[k].path); }
+    else if (ev.metaKey || ev.ctrlKey) { P.sel.has(e.path) ? P.sel.delete(e.path) : P.sel.add(e.path); P.last = i; }
+    else if (!P.sel.has(e.path) || P.sel.size === 1) { P.sel = new Set([e.path]); P.last = i; } else P.last = i;
+    paintSel(P);
+  });
+  list.addEventListener("click", (ev) => { const row = ev.target.closest(".row"); if (row && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey && P.sel.size > 1) { const e = P.V[+row.dataset.i]; P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); } });
+  list.addEventListener("dblclick", (ev) => { const row = ev.target.closest(".row"); if (row) openEntry(P, P.V[+row.dataset.i]); });
+  list.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault(); if (!desktop?.Menu) return;
+    const row = ev.target.closest(".row"); if (row) { const e = P.V[+row.dataset.i]; if (!P.sel.has(e.path)) { P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); } }
+    const s = selected(P), one = s.length === 1 ? s[0] : null, items = [];
+    if (one) items.push({ label: one.isDir ? "Відкрити папку" : "Відкрити", click: () => openEntry(P, one) }, { label: "Швидкий перегляд", click: qlOpen }, { label: revealLabel, click: () => (P.rec && one.rel.includes("/") ? revealInFolder(P, one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
+    if (s.length && split) items.push({ label: "Копіювати в іншу панель", click: () => toOther(P, "copy") }, { label: "Перемістити в іншу панель", click: () => toOther(P, "move") }, { type: "separator" });
+    if (s.length) items.push({ label: "Копіювати", click: () => doCopy(P, "copy") }, { label: "Вирізати", click: () => doCopy(P, "cut") });
+    items.push({ label: "Вставити", enabled: !!S.clip, click: () => doPaste(P) });
+    if (one) items.push({ type: "separator" }, { label: "Перейменувати", click: () => doRename(P) }, { label: "Копіювати шлях", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Шлях скопійовано"), () => toast(one.path)) });
+    if (s.length) items.push({ type: "separator" }, { label: "У кошик", click: () => doTrash(P) });
+    items.push({ type: "separator" }, { label: "Нова папка", click: () => doNewDir(P) });
+    desktop.Menu.popup(items).catch(() => {});
+  });
 
-/* ---------- клавіатура ---------- */
+  /* перетягування між панелями та в папки */
+  list.addEventListener("dragstart", (ev) => {
+    const row = ev.target.closest(".row"); if (!row) return; const e = P.V[+row.dataset.i];
+    if (!P.sel.has(e.path)) { P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); }
+    S.drag = { paths: selected(P).map((x) => x.path) }; ev.dataTransfer.effectAllowed = "copyMove"; ev.dataTransfer.setData("text/plain", S.drag.paths.join("\n"));
+  });
+  const clearDrop = () => { list.classList.remove("dropping"); list.querySelectorAll(".row.drop").forEach((r) => r.classList.remove("drop")); };
+  list.addEventListener("dragover", (ev) => {
+    if (!S.drag) return; ev.preventDefault(); ev.dataTransfer.dropEffect = ev.altKey || ev.ctrlKey ? "copy" : "move"; clearDrop();
+    const row = ev.target.closest(".row"); const e = row && P.V[+row.dataset.i];
+    if (e && e.isDir && !S.drag.paths.includes(e.path)) row.classList.add("drop"); else list.classList.add("dropping");
+  });
+  list.addEventListener("dragleave", (ev) => { if (!list.contains(ev.relatedTarget)) clearDrop(); });
+  list.addEventListener("drop", (ev) => {
+    if (!S.drag) return; ev.preventDefault(); clearDrop(); const row = ev.target.closest(".row"); const e = row && P.V[+row.dataset.i];
+    const dst = e && e.isDir && !S.drag.paths.includes(e.path) ? e.path : P.cwd; const mode = ev.altKey || ev.ctrlKey ? "copy" : "move"; const paths = S.drag.paths; S.drag = null;
+    if (mode === "move" && paths.every((p) => parentOf(p) === dst)) return; transfer(mode, paths, dst);
+  });
+  list.addEventListener("dragend", () => { S.drag = null; panes.forEach((p) => p.list.classList.remove("dropping")); });
+  rebuildMask(P); filterBadge(P);
+}
+
+/* ---------- глобальні кнопки та клавіатура ---------- */
+async function setSplit(on) {
+  split = on; panes[1].el.style.display = on ? "" : "none"; try { localStorage.setItem("fm-split", on ? "1" : "0"); } catch {}
+  if (on) { for (const P of panes) { P.fopen = false; filterBadge(P); } if (!panes[1].cwd) { const d = panes[1].savedCwd && (await fs.exists(panes[1].savedCwd).catch(() => false)) ? panes[1].savedCwd : join(HOME, "Downloads"); await load(panes[1], (await fs.exists(d).catch(() => false)) ? d : HOME); } }
+  else if (A === panes[1]) setActive(panes[0]);
+  setActive(A);
+}
+$("#btnSplit").onclick = () => setSplit(!split);
+$("#btnCopy").onclick = () => toOther(A, "copy"); $("#btnMove").onclick = () => toOther(A, "move");
+
 document.addEventListener("keydown", (e) => {
-  const mod = e.metaKey || e.ctrlKey, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
-  if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); $("#mask").focus(); $("#mask").select(); return; }
-  if (mod && e.key.toLowerCase() === "l") { e.preventDefault(); $("#path").focus(); $("#path").select(); return; }
-  if (e.key === "Escape" && document.activeElement === $("#mask")) { $("#clearMask").click(); $("#list").focus(); return; }
-  if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); return goBack(); }
-  if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); return goFwd(); }
-  if (inField || $("#dlgBack").style.display === "grid") return;
-  const s = selected();
-  if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); V.forEach((x) => S.sel.add(x.path)); paintSel(); }
-  else if (mod && e.key.toLowerCase() === "c") doCopy("copy");
-  else if (mod && e.key.toLowerCase() === "x") doCopy("cut");
-  else if (mod && e.key.toLowerCase() === "v") doPaste();
-  else if (mod && e.key.toLowerCase() === "r") { e.preventDefault(); $("#refresh").click(); }
-  else if (e.key === "Enter" && s.length === 1) openEntry(s[0]);
-  else if (e.key === "F2") doRename();
-  else if (e.key === "Delete" || (e.key === "Backspace" && mod)) doTrash();
-  else if (e.key === "Backspace") goUp();
-  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault(); if (!V.length) return; const d = e.key === "ArrowDown" ? 1 : -1; let i = Math.max(0, Math.min(V.length - 1, (S.last < 0 ? (d > 0 ? -1 : V.length) : S.last) + d));
-    if (e.shiftKey && S.last >= 0) S.sel.add(V[i].path); else S.sel = new Set([V[i].path]); S.last = i; paintSel(); rowEls[i]?.scrollIntoView({ block: "nearest" });
+  if (!A) return; const k = e.key, kl = k.toLowerCase(), mod = e.metaKey || e.ctrlKey, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if ($("#dlgBack").style.display === "grid") return;
+  if (QL.open) {
+    if (k === "Escape" || k === " ") { e.preventDefault(); qlClose(); } else if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); qlMove(1); } else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); qlMove(-1); }
+    else if (k === "Enter") { e.preventDefault(); $("#qlOpen").click(); }
+    return;
+  }
+  if (mod && kl === "f") { e.preventDefault(); A.q(".mask").focus(); A.q(".mask").select(); return; }
+  if (mod && kl === "l") { e.preventDefault(); A.q(".path").focus(); A.q(".path").select(); return; }
+  if (mod && kl === "d") { e.preventDefault(); setSplit(!split); return; }
+  if (k === "Escape" && document.activeElement === A.q(".mask")) { A.q(".clearMask").click(); A.list.focus(); return; }
+  if (e.altKey && k === "ArrowLeft") { e.preventDefault(); return goBack(A); }
+  if (e.altKey && k === "ArrowRight") { e.preventDefault(); return goFwd(A); }
+  if (inField) return;
+  const P = A, s = selected(P);
+  if (k === " ") { e.preventDefault(); qlOpen(); }
+  else if (k === "Tab" && split) { e.preventDefault(); setActive(panes[1 - P.id]); panes[1 - P.id].list.focus(); }
+  else if (k === "F5") { e.preventDefault(); toOther(P, "copy"); }
+  else if (k === "F6") { e.preventDefault(); toOther(P, "move"); }
+  else if (mod && kl === "a") { e.preventDefault(); P.V.forEach((x) => P.sel.add(x.path)); paintSel(P); }
+  else if (mod && kl === "c") doCopy(P, "copy");
+  else if (mod && kl === "x") doCopy(P, "cut");
+  else if (mod && kl === "v") doPaste(P);
+  else if (mod && kl === "r") { e.preventDefault(); reload(P); }
+  else if (k === "Enter" && s.length === 1) openEntry(P, s[0]);
+  else if (k === "F2") doRename(P);
+  else if (k === "Delete" || (k === "Backspace" && mod)) doTrash(P);
+  else if (k === "Backspace") goUp(P);
+  else if (k === "ArrowDown" || k === "ArrowUp") {
+    e.preventDefault(); if (!P.V.length) return; const d = k === "ArrowDown" ? 1 : -1; const i = Math.max(0, Math.min(P.V.length - 1, (P.last < 0 ? (d > 0 ? -1 : P.V.length) : P.last) + d));
+    if (e.shiftKey && P.last >= 0) P.sel.add(P.V[i].path); else P.sel = new Set([P.V[i].path]); P.last = i; paintSel(P); P.rowEls[i]?.scrollIntoView({ block: "nearest" });
   }
 });
 
@@ -581,10 +730,9 @@ function drawIcon() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
   const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, "#3b82f6"); bg.addColorStop(1, "#1e3a8a");
   g.fillStyle = bg; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
-  g.fillStyle = "#fcd34d"; g.beginPath(); g.roundRect(48, 82, 160, 110, 14); g.fill();
-  g.fillStyle = "#f59e0b"; g.beginPath(); g.roundRect(48, 64, 70, 34, 10); g.fill();
-  g.fillStyle = "#fde68a"; g.beginPath(); g.roundRect(48, 96, 160, 96, 14); g.fill();
-  g.strokeStyle = "#fff"; g.lineWidth = 12; g.lineCap = "round"; g.beginPath(); g.arc(168, 160, 26, 0, 7); g.moveTo(187, 179); g.lineTo(212, 204); g.stroke();
+  g.fillStyle = "#f59e0b"; g.beginPath(); g.roundRect(30, 70, 86, 44, 10); g.fill(); g.fillStyle = "#fde68a"; g.beginPath(); g.roundRect(30, 92, 86, 94, 12); g.fill();
+  g.fillStyle = "#fb923c"; g.beginPath(); g.roundRect(140, 70, 86, 44, 10); g.fill(); g.fillStyle = "#fed7aa"; g.beginPath(); g.roundRect(140, 92, 86, 94, 12); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 10; g.lineCap = "round"; g.beginPath(); g.moveTo(104, 212); g.lineTo(152, 212); g.moveTo(140, 200); g.lineTo(152, 212); g.lineTo(140, 224); g.stroke();
   return c.toDataURL("image/png");
 }
 
@@ -592,10 +740,13 @@ function drawIcon() {
 function showWelcome(text, btn, fn) { $("#wText").textContent = text; $("#wBtn").textContent = btn; $("#wBtn").onclick = fn; $("#welcome").style.display = "grid"; }
 async function start() {
   $("#welcome").style.display = "none";
-  if (!DEMO) { HOME = norm(await desktop.os.homedir()); desktop.app.dock.setIcon(drawIcon()).catch(() => {}); desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 44, width: 1100, height: 720, minWidth: 720, minHeight: 440 }).catch(() => {}); }
-  await buildSide(); rebuildMask(); checkSize();
-  let first = HOME; try { const l = localStorage.getItem("fm-last"); if (l && (await fs.exists(l))) first = l; } catch {}
-  await load(first);
+  if (!DEMO) { HOME = norm(await desktop.os.homedir()); desktop.app.dock.setIcon(drawIcon()).catch(() => {}); desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 44, width: 1280, height: 760, minWidth: 760, minHeight: 440 }).catch(() => {}); }
+  if (!panes.length) { panes.push(createPane(0), createPane(1)); panes[1].el.style.display = "none"; }
+  await buildSide(); setActive(panes[0]);
+  let first = HOME; try { const l = panes[0].savedCwd; if (l && (await fs.exists(l))) first = l; } catch {}
+  await load(panes[0], first); updateTop();
+  let wantSplit = false; try { wantSplit = localStorage.getItem("fm-split") === "1"; } catch {}
+  if (wantSplit) await setSplit(true);
 }
 async function boot() {
   if (DEMO) {
@@ -606,7 +757,7 @@ async function boot() {
   const perm = await desktop.permissions.state("full-access").catch(() => "unavailable");
   if (perm === "granted") return start();
   if (perm === "prompt") return showWelcome("Щоб показувати й змінювати ваші файли, застосунку потрібен повний доступ до файлової системи. Видалення завжди йде в кошик і потребує підтвердження.", "Надати доступ", async () => { const r = await desktop.permissions.request(["full-access"]).catch(() => ({})); if (r["full-access"] === "granted") start(); else boot(); });
-  showWelcome(perm === "denied" ? "Доступ до файлів заборонено. Його можна ввімкнути в дозволах застосунку." : "Доступ до файлів зараз недоступний (можливо, застосунок ще встановлюється або вибрано іншу організацію).", perm === "denied" ? "Відкрити дозволи" : "Спробувати ще раз", async () => { if (perm === "denied") { await desktop.permissions.manage().catch(() => {}); } boot(); });
+  showWelcome(perm === "denied" ? "Доступ до файлів заборонено. Його можна ввімкнути в дозволах застосунку." : "Доступ до файлів зараз недоступний (можливо, застосунок ще встановлюється або вибрано іншу організацію).", perm === "denied" ? "Відкрити дозволи" : "Спробувати ще раз", async () => { if (perm === "denied") await desktop.permissions.manage().catch(() => {}); boot(); });
 }
 boot();
 </script>
