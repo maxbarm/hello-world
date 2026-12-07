@@ -84,6 +84,19 @@ kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)
 .row.hid .t{opacity:.55}
 .ico{width:18px;height:18px;flex:none}
 mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
+.list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,120px),1fr));gap:6px;padding:10px;align-content:start}
+.row.tile{display:flex;flex-direction:column;align-items:center;gap:6px;height:auto;padding:8px 4px 6px;border-radius:10px;min-width:0}
+.tile .thumb{width:100%;height:calc(var(--tile,120px)*.66);display:grid;place-items:center;border-radius:8px;overflow:hidden}
+.tile .thumb svg{width:56%;height:56%}
+.tile .thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px;background:var(--panel2)}
+.tile .tn{font-size:12px;text-align:center;line-height:1.25;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;padding:1px 4px;border-radius:4px}
+.row.tile.sel{background:var(--accent-bg);outline:1px solid var(--accent);outline-offset:-1px}
+.row.tile.hid{opacity:.6}
+.pane.gridmode .head{display:flex;gap:18px}
+.pane.gridmode .head .r{justify-content:flex-start}
+.pane.gridmode .head .ty{display:flex!important}
+.zoom{display:none;width:90px;height:14px;padding:0;border:none;background:none;accent-color:var(--accent);align-self:center}
+.pane.gridmode .zoom{display:block}
 .empty{display:none;padding:50px 20px;text-align:center;color:var(--muted)}
 .status{display:flex;gap:14px;padding:5px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
 .status .sp{flex:1}
@@ -148,6 +161,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
       <button class="icon fwd" title="Вперед (Alt+→)">→</button>
       <button class="icon up" title="Вгору (Backspace)">↑</button>
       <button class="icon refresh" title="Оновити (Ctrl/Cmd+R)">⟳</button>
+      <button class="icon viewBtn" title="Вигляд: список / іконки (Ctrl/Cmd+1, 2)">▦</button>
       <input class="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
       <button class="icon newDir" title="Нова папка">＋</button>
     </div>
@@ -198,7 +212,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
     </div>
     <div class="list" tabindex="0"></div>
     <div class="empty">Нічого не знайдено за цими фільтрами</div>
-    <div class="status"><span class="stCount"></span><span class="stSel"></span><span class="sp"></span><span class="stScan"></span></div>
+    <div class="status"><span class="stCount"></span><span class="stSel"></span><span class="sp"></span><input type="range" class="zoom" min="84" max="240" step="4" title="Розмір іконок"><span class="stScan"></span></div>
   </div>
 </template>
 
@@ -335,15 +349,15 @@ const saveKey = (id) => "fm-pane" + id;
 
 function createPane(id) {
   const P = { id, cwd: "", hist: [], hi: -1, entries: [], sel: new Set(), last: -1, V: [], rowEls: [],
-    sort: { key: "name", dir: 1 }, ff: true, hidden: false, cs: false, rec: false, heavy: true, fopen: true,
+    sort: { key: "name", dir: 1 }, mode: "list", tile: 120, ff: true, hidden: false, cs: false, rec: false, heavy: true, fopen: true,
     mask: "", types: new Set(), smin: "", smax: "", date: "0", maskFn: compileMask("", false),
     scanTok: 0, loadTok: 0, scanning: false, scanInfo: "", truncated: false, tm: null };
-  try { const s = JSON.parse(localStorage.getItem(saveKey(id)) || "{}"); Object.assign(P.sort, s.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy", "fopen"]) if (typeof s[k] === "boolean") P[k] = s[k]; P.savedCwd = s.cwd; } catch {}
+  try { const s = JSON.parse(localStorage.getItem(saveKey(id)) || "{}"); Object.assign(P.sort, s.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy", "fopen"]) if (typeof s[k] === "boolean") P[k] = s[k]; P.savedCwd = s.cwd; if (s.mode === "grid" || s.mode === "list") P.mode = s.mode; if (+s.tile >= 84 && +s.tile <= 240) P.tile = +s.tile; } catch {}
   const el = $("#paneTpl").content.firstElementChild.cloneNode(true); P.el = el; $("#panes").append(el);
   const q = (s) => el.querySelector(s); P.q = q; P.list = q(".list");
   wirePane(P); return P;
 }
-const savePane = (P) => { try { localStorage.setItem(saveKey(P.id), JSON.stringify({ sort: P.sort, ff: P.ff, hidden: P.hidden, cs: P.cs, heavy: P.heavy, fopen: P.fopen, cwd: P.cwd })); } catch {} };
+const savePane = (P) => { try { localStorage.setItem(saveKey(P.id), JSON.stringify({ sort: P.sort, ff: P.ff, hidden: P.hidden, cs: P.cs, heavy: P.heavy, fopen: P.fopen, cwd: P.cwd, mode: P.mode, tile: P.tile })); } catch {} };
 const visiblePanes = () => (split ? panes : [panes[0]]);
 const otherPane = (P) => (split ? panes[1 - P.id] : null);
 function setActive(P) { A = P; panes.forEach((p) => p.el.classList.toggle("active", split && p === P)); sidebarMark(); updateTop(); }
@@ -386,20 +400,51 @@ function highlight(P, el, text) {
   el.append(text.slice(last));
 }
 const LIMIT = 3000;
+/* мініатюри зображень */
+const THUMBS = new Map(), THUMB_JOBS = new Map(), THUMB_EXT = new Set("png jpg jpeg gif webp bmp svg avif ico".split(" ")); let thumbActive = 0; const thumbWait = [];
+function thumbFor(e) {
+  if (THUMBS.has(e.path)) return Promise.resolve(THUMBS.get(e.path)); if (THUMB_JOBS.has(e.path)) return THUMB_JOBS.get(e.path);
+  const job = new Promise((resolve) => { thumbWait.push(async () => {
+    let url = null, src = null;
+    try {
+      if (e.stat && e.size > 15e6) throw 0; const u8 = await fs.readFile(e.path); src = URL.createObjectURL(new Blob([u8], { type: "image/" + (e.ext === "svg" ? "svg+xml" : e.ext === "jpg" ? "jpeg" : e.ext) }));
+      const im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, 280 / Math.max(im.naturalWidth || 1, im.naturalHeight || 1));
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round((im.naturalWidth || 280) * k)); c.height = Math.max(1, Math.round((im.naturalHeight || 280) * k)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.8)); if (blob) url = URL.createObjectURL(blob);
+    } catch {}
+    if (src) URL.revokeObjectURL(src);
+    if (url) { THUMBS.set(e.path, url); if (THUMBS.size > 700) { const k = THUMBS.keys().next().value; URL.revokeObjectURL(THUMBS.get(k)); THUMBS.delete(k); } }
+    THUMB_JOBS.delete(e.path); resolve(url);
+  }); pumpThumbs(); });
+  THUMB_JOBS.set(e.path, job); return job;
+}
+function pumpThumbs() { while (thumbActive < 3 && thumbWait.length) { thumbActive++; thumbWait.shift()().finally(() => { thumbActive--; pumpThumbs(); }); } }
+function setThumb(box, url) { const im = document.createElement("img"); im.src = url; im.draggable = false; box.textContent = ""; box.append(im); }
+const gridCols = (P) => { const r = P.rowEls; if (!r.length) return 1; const t = r[0].offsetTop; let n = 0; while (n < r.length && r[n].offsetTop === t) n++; return Math.max(1, n); };
 function render(P) {
-  P.V = view(P); const list = P.list; list.textContent = ""; P.rowEls = []; const frag = document.createDocumentFragment();
+  P.V = view(P); const list = P.list; const grid = P.mode === "grid"; list.textContent = ""; P.rowEls = []; const frag = document.createDocumentFragment();
+  P.io?.disconnect(); list.classList.toggle("grid", grid); P.el.classList.toggle("gridmode", grid); list.style.setProperty("--tile", P.tile + "px");
+  P.q(".viewBtn").textContent = grid ? "☰" : "▦"; P.q(".zoom").value = P.tile;
   P.V.slice(0, LIMIT).forEach((e, i) => {
     const r = document.createElement("div"); r.className = "row"; r.dataset.i = i; r.draggable = true; if (e.name[0] === ".") r.classList.add("hid");
-    const n = document.createElement("div"); n.className = "n"; n.append(icon(e));
-    const t = document.createElement("span"); t.className = "t"; highlight(P, t, e.name); n.append(t);
-    const sub = e.rel.includes("/") ? parentOf(e.rel) : ""; if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
-    const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? "—" : e.stat ? fmtSize(e.size) : "";
-    const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
-    const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
-    r.append(n, sz, dt, ty); frag.append(r); P.rowEls.push(r);
+    r.title = e.name + (e.stat ? (e.isDir ? "" : "\n" + fmtSize(e.size)) + "\n" + fmtDate(e.mtime) : "");
+    if (grid) {
+      r.classList.add("tile"); const th = document.createElement("div"); th.className = "thumb"; th.append(icon(e));
+      const tn = document.createElement("div"); tn.className = "tn"; highlight(P, tn, e.name); r.append(th, tn);
+      if (!e.isDir && THUMB_EXT.has(e.ext)) { const c = THUMBS.get(e.path); if (c) setThumb(th, c); else { r._th = th; r._e = e; P.io.observe(r); } }
+    } else {
+      const n = document.createElement("div"); n.className = "n"; n.append(icon(e));
+      const t = document.createElement("span"); t.className = "t"; highlight(P, t, e.name); n.append(t);
+      const sub = e.rel.includes("/") ? parentOf(e.rel) : ""; if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
+      const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? "—" : e.stat ? fmtSize(e.size) : "";
+      const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
+      const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
+      r.append(n, sz, dt, ty);
+    }
+    frag.append(r); P.rowEls.push(r);
   });
   list.append(frag);
-  P.q(".empty").style.display = P.V.length ? "none" : "block"; list.style.display = P.V.length ? "block" : "none";
+  P.q(".empty").style.display = P.V.length ? "none" : "block"; list.style.display = P.V.length ? "" : "none";
   P.el.querySelectorAll(".head div").forEach((h) => { h.querySelector(".arr").textContent = h.dataset.k === P.sort.key ? (P.sort.dir > 0 ? "▲" : "▼") : ""; });
   paintSel(P); paintCut();
 }
@@ -617,7 +662,10 @@ function paintTypes(P) { P.el.querySelectorAll(".types button").forEach((b) => b
 function wirePane(P) {
   const q = P.q, list = P.list;
   q(".back").onclick = () => goBack(P); q(".fwd").onclick = () => goFwd(P); q(".up").onclick = () => goUp(P);
-  q(".refresh").onclick = () => reload(P); q(".newDir").onclick = () => doNewDir(P);
+  P.io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { const r = en.target; P.io.unobserve(r); thumbFor(r._e).then((u) => { if (u && r.isConnected) setThumb(r._th, u); }); } }, { root: list, rootMargin: "200px" });
+  q(".viewBtn").onclick = () => { P.mode = P.mode === "grid" ? "list" : "grid"; savePane(P); render(P); };
+  q(".zoom").oninput = () => { P.tile = +q(".zoom").value; list.style.setProperty("--tile", P.tile + "px"); }; q(".zoom").onchange = () => savePane(P);
+  q(".refresh").onclick = () => { for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; q(".newDir").onclick = () => doNewDir(P);
   q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => ok !== false && list.focus()); } if (e.key === "Escape") { q(".path").value = P.cwd; list.focus(); } };
   P.el.addEventListener("mousedown", () => { if (A !== P) setActive(P); }, true);
   P.el.querySelectorAll(".head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; P.sort = { key: k, dir: P.sort.key === k ? -P.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; savePane(P); render(P); }));
@@ -719,8 +767,10 @@ document.addEventListener("keydown", (e) => {
   else if (k === "F2") doRename(P);
   else if (k === "Delete" || (k === "Backspace" && mod)) doTrash(P);
   else if (k === "Backspace") goUp(P);
-  else if (k === "ArrowDown" || k === "ArrowUp") {
-    e.preventDefault(); if (!P.V.length) return; const d = k === "ArrowDown" ? 1 : -1; const i = Math.max(0, Math.min(P.V.length - 1, (P.last < 0 ? (d > 0 ? -1 : P.V.length) : P.last) + d));
+  else if (mod && (k === "1" || k === "2")) { e.preventDefault(); P.mode = k === "2" ? "grid" : "list"; savePane(P); render(P); }
+  else if (k === "ArrowDown" || k === "ArrowUp" || (P.mode === "grid" && (k === "ArrowLeft" || k === "ArrowRight"))) {
+    e.preventDefault(); if (!P.V.length) return; const vert = k === "ArrowDown" || k === "ArrowUp"; const d = (k === "ArrowDown" || k === "ArrowRight" ? 1 : -1) * (vert && P.mode === "grid" ? gridCols(P) : 1);
+    const i = P.last < 0 ? (d > 0 ? 0 : P.V.length - 1) : Math.max(0, Math.min(P.V.length - 1, P.last + d));
     if (e.shiftKey && P.last >= 0) P.sel.add(P.V[i].path); else P.sel = new Set([P.V[i].path]); P.last = i; paintSel(P); P.rowEls[i]?.scrollIntoView({ block: "nearest" });
   }
 });
