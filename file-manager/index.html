@@ -10,6 +10,7 @@
 :root{
   --bg:#17181b; --panel:#1d1f23; --panel2:#23262b; --line:#2d3036; --text:#e6e7ea; --muted:#8c919b;
   --accent:#5b9dff; --accent-bg:rgba(91,157,255,.18); --danger:#ff6b6b; --ok:#4cc38a;
+  --l-red:#ff5d5d; --l-orange:#ff9f43; --l-yellow:#f2cc3d; --l-green:#3fc380; --l-blue:#4f9bff; --l-purple:#b07cff; --l-gray:#9aa0a6;
   --folder:#f0b95a; --f-img:#4cc38a; --f-doc:#5b9dff; --f-vid:#c084fc; --f-aud:#f472b6; --f-arc:#fb923c; --f-code:#22d3ee; --f-other:#8c919b;
 }
 @media (prefers-color-scheme: light){
@@ -74,8 +75,8 @@ kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)
 .help{display:none;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2);font-size:12px;line-height:1.7}
 .help code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text}
 .help .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 24px}
-.head,.row{display:grid;grid-template-columns:minmax(120px,1fr) 80px 128px 70px;align-items:center;column-gap:10px;padding:0 12px}
-@container (max-width:520px){ .head,.row{grid-template-columns:minmax(90px,1fr) 70px 112px} .ty{display:none!important} }
+.head,.row{display:grid;grid-template-columns:minmax(120px,1fr) 80px 128px 70px 38px;align-items:center;column-gap:10px;padding:0 12px}
+@container (max-width:520px){ .head,.row{grid-template-columns:minmax(90px,1fr) 70px 112px 38px} .ty{display:none!important} }
 .head{height:28px;border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;background:var(--panel)}
 .head div{cursor:pointer;display:flex;gap:4px;align-items:center;height:100%}
 .head div:hover{color:var(--text)}
@@ -112,6 +113,20 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 .acts button{font-size:12px;padding:3px 10px}
 .acts button.danger:not(:disabled){color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,var(--line))}
 .acts button.danger:not(:disabled):hover{background:color-mix(in srgb,var(--danger) 15%,var(--panel2));border-color:var(--danger)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.head .lb,.row .lb{display:flex;justify-content:center;align-items:center}
+.tile{position:relative}
+.tile .dot{position:absolute;top:5px;right:7px;width:14px;height:14px;box-shadow:0 0 0 2px var(--panel),inset 0 0 0 1px rgba(0,0,0,.28);z-index:2}
+.lchips{display:flex;gap:5px;align-items:center}
+.lchip{width:18px;height:18px;border-radius:50%;padding:0;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--line)}
+.lchip.on{box-shadow:0 0 0 2px var(--text)}
+#lblPop{position:fixed;z-index:120;display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 10px 36px rgba(0,0,0,.5)}
+#lblPop .lrow{display:flex;gap:8px;align-items:center}
+#lblPop .lc{width:24px;height:24px;border-radius:50%;padding:0;border:2px solid transparent;display:grid;place-items:center;font-size:12px;color:#fff}
+#lblPop .lc:hover{transform:scale(1.15)}
+#lblPop .lc.on{box-shadow:0 0 0 2px var(--text)}
+#lblPop .lc.none{background:var(--panel2);color:var(--muted);border-color:var(--line)}
+#lblPop .lhint{margin-top:8px;color:var(--muted);font-size:11.5px;text-align:center}
 .zoom{display:none;width:90px;height:14px;padding:0;border:none;background:none;accent-color:var(--accent);align-self:center}
 .pane.gridmode .zoom{display:block}
 .empty{display:none;padding:50px 20px;text-align:center;color:var(--muted)}
@@ -189,6 +204,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
       <button class="aNew" title="Create a new folder here">New folder</button>
       <button class="aZip" title="Compress selection to .zip">Archive</button>
       <button class="aUnzip" title="Extract the selected archive into a new folder">Extract</button>
+      <button class="aLbl" title="Color label for the selected items (Alt+1…7, Alt+0 clears)">Label ▾</button>
       <button class="aCalc" title="Calculate the size of selected folders (or of all folders if nothing is selected)">Σ Calculate size</button>
       <button class="aDel danger" title="Move the selected items to the Trash (Delete)">Delete</button>
     </div>
@@ -218,6 +234,8 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
     <div class="bar3">
       <div class="types"></div>
       <span class="sep"></span>
+      <div class="lchips" title="Show only items with these labels"></div>
+      <span class="sep"></span>
       <label>Size <input class="sz smin" placeholder="from 1MB"> <input class="sz smax" placeholder="to 50MB"></label>
       <label>Modified
         <select class="date">
@@ -236,6 +254,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
       <div data-k="size" class="r">Size <b class="arr"></b></div>
       <div data-k="mtime">Modified <b class="arr"></b></div>
       <div data-k="type" class="ty">Type <b class="arr"></b></div>
+      <div data-k="label" class="lb" title="Sort by color label">Label <b class="arr"></b></div>
     </div>
     <div class="list" tabindex="0"></div>
     <div class="empty">Nothing found for these filters</div>
@@ -251,6 +270,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
   </div>
 </div>
 <div id="fatal" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#3a1518;color:#ffd7d7;border:1px solid #ff6b6b;border-radius:8px;padding:10px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text;white-space:pre-wrap"></div>
+<div id="lblPop"><div class="lrow"></div><div class="lhint">Alt+1…7 set · Alt+0 clear</div></div>
 <div id="toast"></div>
 <div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Cancel</button><button id="dOk" class="ok">OK</button></div></div></div>
 <div id="welcome"><div class="box"><h2>File Manager</h2><p id="wText"></p><button id="wBtn"></button></div></div>
@@ -383,6 +403,53 @@ function icon(e, cls = "ico") {
   return s;
 }
 
+/* ---------- color labels (stored in ~/.claude-file-manager/labels.json, mirrored in localStorage) ---------- */
+const LABEL_COLORS = [["red", "Red"], ["orange", "Orange"], ["yellow", "Yellow"], ["green", "Green"], ["blue", "Blue"], ["purple", "Purple"], ["gray", "Gray"]];
+const LABEL_NAME = Object.fromEntries(LABEL_COLORS); const LABEL_IDX = Object.fromEntries(LABEL_COLORS.map(([c], i) => [c, i]));
+let LABELS = new Map(), labelFile = "", labelsDirty = null, labelsWarned = false;
+const lkey = (p) => (isWin ? norm(p).toLowerCase() : norm(p));
+const labelOf = (e) => LABELS.get(lkey(e.path));
+const labelRank = (e) => { const l = labelOf(e); return l ? LABEL_IDX[l] : 99; };
+function labelsFromObj(o) { const m = new Map(); for (const [k, v] of Object.entries(o || {})) if (LABEL_IDX[v] !== undefined) m.set(lkey(k), v); return m; }
+async function loadLabels() {
+  let obj = null;
+  if (!DEMO) { labelFile = join(HOME, ".claude-file-manager/labels.json"); try { if (await fs.exists(labelFile)) obj = JSON.parse(await fs.readFile(labelFile, "utf8")).labels; } catch (x) { toast("Could not read labels file: " + errMsg(x), true); } }
+  if (!obj) { try { obj = JSON.parse(localStorage.getItem("fm-labels") || "null"); } catch {} }
+  LABELS = labelsFromObj(obj);
+}
+function saveLabels() {
+  const obj = Object.fromEntries(LABELS); try { localStorage.setItem("fm-labels", JSON.stringify(obj)); } catch {}
+  if (DEMO) return; clearTimeout(labelsDirty);
+  labelsDirty = setTimeout(async () => {
+    try { await fs.mkdir(parentOf(labelFile), { recursive: true }); const tmp = labelFile + ".tmp"; await fs.writeFile(tmp, JSON.stringify({ version: 1, labels: obj }, null, 1), "utf8"); await fs.rename(tmp, labelFile); }
+    catch (x) { if (!labelsWarned) { labelsWarned = true; toast("Could not save labels to disk: " + errMsg(x), true); } }
+  }, 400);
+}
+function relabel(from, to, copy) {   // keep labels when files are moved, renamed or copied (folders carry their contents)
+  const f = lkey(from), t = lkey(to), add = [];
+  for (const [k, v] of LABELS) if (k === f || k.startsWith(f + "/")) add.push([t + k.slice(f.length), v, k]);
+  if (!add.length) return; for (const [nk, v, ok] of add) { if (!copy) LABELS.delete(ok); LABELS.set(nk, v); }
+}
+function dropLabels(path) { const f = lkey(path); for (const k of [...LABELS.keys()]) if (k === f || k.startsWith(f + "/")) LABELS.delete(k); }
+function setLabel(P, color) {
+  const t = selected(P); if (!t.length) return toast("Select files first", true);
+  const all = color && t.every((e) => labelOf(e) === color);
+  for (const e of t) { if (!color || all) LABELS.delete(lkey(e.path)); else LABELS.set(lkey(e.path), color); }
+  saveLabels(); for (const Q of visiblePanes()) render(Q);
+  toast(!color || all ? "Label cleared" : "Label: " + LABEL_NAME[color]);
+}
+let lblTarget = null;
+function showLabelPop(P, x, y) {
+  const pop = $("#lblPop"), row = pop.querySelector(".lrow"); lblTarget = P; row.textContent = "";
+  const cur = new Set(selected(P).map(labelOf));
+  for (const [c, name] of LABEL_COLORS) { const b = document.createElement("button"); b.className = "lc" + (cur.size === 1 && cur.has(c) ? " on" : ""); b.style.background = `var(--l-${c})`; b.title = name; b.onclick = () => { hideLabelPop(); setLabel(P, c); }; row.append(b); }
+  const none = document.createElement("button"); none.className = "lc none"; none.textContent = "✕"; none.title = "No label"; none.onclick = () => { hideLabelPop(); setLabel(P, null); }; row.append(none);
+  pop.style.display = "block"; const w = pop.offsetWidth, h = pop.offsetHeight; pop.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+}
+const hideLabelPop = () => { $("#lblPop").style.display = "none"; };
+document.addEventListener("mousedown", (ev) => { if (!ev.target.closest("#lblPop") && !ev.target.closest(".aLbl")) hideLabelPop(); }, true);
+function paintLchips(P) { P.el.querySelectorAll(".lchip").forEach((b) => b.classList.toggle("on", P.lf.has(b.dataset.c))); }
+
 /* ---------- panes ---------- */
 const DIRSIZE = new Map();
 const panes = []; let A = null; let split = false;
@@ -392,7 +459,7 @@ const saveKey = (id) => "fm-pane" + id;
 function createPane(id) {
   const P = { id, cwd: "", hist: [], hi: -1, entries: [], sel: new Set(), last: -1, V: [], rowEls: [],
     sort: { key: "name", dir: 1 }, mode: "list", tile: 120, ff: true, hidden: false, cs: false, rec: false, heavy: true, fopen: true,
-    mask: "", types: new Set(), smin: "", smax: "", date: "0", maskFn: compileMask("", false),
+    mask: "", types: new Set(), lf: new Set(), smin: "", smax: "", date: "0", maskFn: compileMask("", false),
     scanTok: 0, loadTok: 0, scanning: false, scanInfo: "", truncated: false, tm: null };
   try { const s = JSON.parse(localStorage.getItem(saveKey(id)) || "{}"); Object.assign(P.sort, s.sort || {}); for (const k of ["ff", "hidden", "cs", "heavy", "fopen"]) if (typeof s[k] === "boolean") P[k] = s[k]; P.savedCwd = s.cwd; if (s.mode === "grid" || s.mode === "list") P.mode = s.mode; if (+s.tile >= 84 && +s.tile <= 240) P.tile = +s.tile; } catch {}
   const el = $("#paneTpl").content.firstElementChild.cloneNode(true); P.el = el; $("#panes").append(el);
@@ -408,8 +475,8 @@ function setActive(P) { A = P; panes.forEach((p) => p.el.classList.toggle("activ
 function rebuildMask(P) { try { P.maskFn = compileMask(P.mask, P.cs); P.q(".mask").classList.remove("bad"); } catch { P.maskFn = compileMask("", false); P.q(".mask").classList.add("bad"); } }
 const sizeLim = (P) => ({ min: parseSize(P.smin), max: parseSize(P.smax) });
 const needStatFilter = (P) => { const l = sizeLim(P); return (l.min != null && !isNaN(l.min)) || (l.max != null && !isNaN(l.max)) || P.date !== "0"; };
-const needScan = (P) => P.rec && (!P.maskFn.empty || P.types.size > 0 || needStatFilter(P));
-const cheapPass = (P, e) => (P.hidden || e.name[0] !== ".") && (!P.types.size || P.types.has(catOf(e)));
+const needScan = (P) => P.rec && (!P.maskFn.empty || P.types.size > 0 || P.lf.size > 0 || needStatFilter(P));
+const cheapPass = (P, e) => (P.hidden || e.name[0] !== ".") && (!P.types.size || P.types.has(catOf(e))) && (!P.lf.size || P.lf.has(labelOf(e)));
 function passes(P, e) {
   if (!cheapPass(P, e)) return false;
   if (!P.maskFn.empty && !P.maskFn(e.name, e.rel)) return false;
@@ -427,7 +494,7 @@ function view(P) {
   a.sort((x, y) => {
     if (P.ff && x.isDir !== y.isDir) return x.isDir ? -1 : 1; let r = 0;
     if (key === "name") r = collator.compare(x.name, y.name); else if (key === "size") r = (x.size || 0) - (y.size || 0);
-    else if (key === "mtime") r = (x.mtime || 0) - (y.mtime || 0); else if (key === "type") r = collator.compare(x.isDir ? "" : x.ext, y.isDir ? "" : y.ext);
+    else if (key === "mtime") r = (x.mtime || 0) - (y.mtime || 0); else if (key === "type") r = collator.compare(x.isDir ? "" : x.ext, y.isDir ? "" : y.ext); else if (key === "label") r = labelRank(x) - labelRank(y);
     return (r || collator.compare(x.rel, y.rel)) * dir;
   });
   return a;
@@ -491,9 +558,9 @@ function render(P) {
   P.q(".viewBtn").textContent = grid ? "☰" : "▦"; P.q(".zoom").value = P.tile;
   P.V.slice(0, LIMIT).forEach((e, i) => {
     const r = document.createElement("div"); r.className = "row"; r.dataset.i = i; r.draggable = true; if (e.name[0] === ".") r.classList.add("hid");
-    r.title = e.name + (e.stat ? (e.isDir && !e.calc ? "" : "\n" + fmtSize(e.size)) + "\n" + fmtDate(e.mtime) : "");
+    r.title = e.name + (labelOf(e) ? "\nLabel: " + LABEL_NAME[labelOf(e)] : "") + (e.stat ? (e.isDir && !e.calc ? "" : "\n" + fmtSize(e.size)) + "\n" + fmtDate(e.mtime) : "");
     if (grid) {
-      r.classList.add("tile"); const th = document.createElement("div"); th.className = "thumb"; th.append(icon(e));
+      r.classList.add("tile"); { const lc = labelOf(e); if (lc) { const d = document.createElement("span"); d.className = "dot"; d.style.background = `var(--l-${lc})`; d.title = LABEL_NAME[lc]; r.append(d); } } const th = document.createElement("div"); th.className = "thumb"; th.append(icon(e));
       const tn = document.createElement("div"); tn.className = "tn"; highlight(P, tn, e.name); r.append(th, tn); if (VIDEO_EXT.has(e.ext)) th.classList.add("vid");
       if (!e.isDir && THUMB_EXT.has(e.ext)) { const c = THUMBS.get(e.path); if (c) setThumb(th, c); else { r._th = th; r._e = e; P.io.observe(r); } }
     } else {
@@ -503,7 +570,8 @@ function render(P) {
       const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? (e.calc ? fmtSize(e.size) : "—") : e.stat ? fmtSize(e.size) : "";
       const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
       const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Folder" : e.ext ? e.ext.toUpperCase() : "—";
-      r.append(n, sz, dt, ty);
+      const lb = document.createElement("div"); lb.className = "lb"; const lc = labelOf(e); if (lc) { const d = document.createElement("span"); d.className = "dot"; d.style.background = `var(--l-${lc})`; d.title = LABEL_NAME[lc]; lb.append(d); }
+      r.append(n, sz, dt, ty, lb);
     }
     frag.append(r); P.rowEls.push(r);
   });
@@ -527,7 +595,7 @@ function updateTop() {
   for (const id of ["#btnCopy", "#btnMove"]) $(id).style.display = split ? "" : "none";
 }
 function filterBadge(P) {
-  const n = P.types.size + (P.smin ? 1 : 0) + (P.smax ? 1 : 0) + (P.date !== "0" ? 1 : 0) + (P.hidden ? 1 : 0);
+  const n = P.types.size + P.lf.size + (P.smin ? 1 : 0) + (P.smax ? 1 : 0) + (P.date !== "0" ? 1 : 0) + (P.hidden ? 1 : 0);
   const b = P.q(".fbtn"); b.textContent = "Filters" + (n ? " · " + n : ""); b.classList.toggle("on", P.fopen); P.q(".bar3").style.display = P.fopen ? "flex" : "none";
 }
 
@@ -687,10 +755,10 @@ async function transfer(mode, paths, dst) {
       const target = await uniqueIn(dst, name);
       if (mode === "copy") await copyRec(p, target);
       else { try { await fs.rename(p, target); } catch (e) { if (!/EXDEV/.test(String(e.message))) throw e; await copyRec(p, target); await shell.trashItem(p); } }
-      names.push(target); n++;
+      relabel(p, target, mode === "copy"); names.push(target); n++;
     } catch (e) { toast(`“${baseOf(p)}”: ${errMsg(e)}`, true); }
   }
-  DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
+  saveLabels(); DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
   if (n) toast((mode === "copy" ? "Copied: " : "Moved: ") + n);
 }
 async function doPaste(P) { if (!S.clip) return; const c = S.clip; if (c.mode === "cut") S.clip = null; await transfer(c.mode === "cut" ? "move" : "copy", c.paths, P.cwd); paintCut(); }
@@ -700,7 +768,7 @@ async function doRename(P) {
   const nn = await ask({ title: "Rename", input: e.name, ok: "Rename" }); if (!nn || nn === e.name) return;
   if (/[\\/]/.test(nn)) return toast("Name cannot contain / or \\", true);
   const target = join(parentOf(e.path), nn);
-  try { if (await fs.exists(target)) return toast("A file with that name already exists", true); await fs.rename(e.path, target); for (const Q of visiblePanes()) await reload(Q, Q === P ? [target] : undefined); } catch (x) { toast(errMsg(x), true); }
+  try { if (await fs.exists(target)) return toast("A file with that name already exists", true); await fs.rename(e.path, target); relabel(e.path, target, false); saveLabels(); for (const Q of visiblePanes()) await reload(Q, Q === P ? [target] : undefined); } catch (x) { toast(errMsg(x), true); }
 }
 async function doNewDir(P) {
   if (demoGuard()) return; const name = await ask({ title: "New folder", input: "New folder", ok: "Create" }); if (!name) return;
@@ -711,7 +779,7 @@ async function doTrash(P) {
   const s = selected(P); if (!s.length || demoGuard()) return;
   const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… and ${s.length - 8} more` : "");
   const ok = await ask({ title: s.length === 1 ? "Move to Trash?" : `Move to Trash (${s.length})?`, text: list + "\n\nYou can restore them from the Trash.", ok: "Move to Trash", danger: true }); if (!ok) return;
-  let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`“${e.name}”: ${errMsg(x)}`, true); } }
+  let n = 0; for (const e of s) { try { await shell.trashItem(e.path); dropLabels(e.path); n++; } catch (x) { toast(`“${e.name}”: ${errMsg(x)}`, true); } }
   DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q); if (n) toast("Moved to Trash: " + n);
 }
 const revealLabel = isWin ? "Show in Explorer" : osPlatform === "darwin" ? "Show in Finder" : "Show in folder";
@@ -731,7 +799,7 @@ function run(cmd, args, opts) {
 }
 function updateActs(P) {
   const s = selected(P);
-  P.q(".aDel").disabled = !s.length; P.q(".aZip").disabled = !s.length; P.q(".aUnzip").disabled = !s.some((e) => !e.isDir && ARC_EXT.has(e.ext));
+  P.q(".aDel").disabled = !s.length; P.q(".aLbl").disabled = !s.length; P.q(".aZip").disabled = !s.length; P.q(".aUnzip").disabled = !s.some((e) => !e.isDir && ARC_EXT.has(e.ext));
   P.q(".aCalc").disabled = !(s.some((e) => e.isDir) || (!s.length && P.V.some((e) => e.isDir)));
 }
 const busyOn = (P, msg) => { P.busy = true; P.q(".stScan").textContent = msg; };
@@ -867,7 +935,7 @@ function wirePane(P) {
   const q = P.q, list = P.list;
   q(".back").onclick = () => goBack(P); q(".fwd").onclick = () => goFwd(P); q(".up").onclick = () => goUp(P);
   P.io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { const r = en.target; P.io.unobserve(r); thumbFor(r._e).then((u) => { if (u && r.isConnected) setThumb(r._th, u); }); } }, { root: list, rootMargin: "200px" });
-  q(".aNew").onclick = () => doNewDir(P); q(".aDel").onclick = () => doTrash(P); q(".aZip").onclick = () => doArchive(P); q(".aUnzip").onclick = () => doUnarchive(P); q(".aCalc").onclick = () => doCalc(P);
+  q(".aNew").onclick = () => doNewDir(P); q(".aDel").onclick = () => doTrash(P); q(".aZip").onclick = () => doArchive(P); q(".aUnzip").onclick = () => doUnarchive(P); q(".aCalc").onclick = () => doCalc(P); q(".aLbl").onclick = () => { const r = q(".aLbl").getBoundingClientRect(); showLabelPop(P, r.left, r.bottom + 6); };
   q(".viewBtn").onclick = () => { P.mode = P.mode === "grid" ? "list" : "grid"; savePane(P); render(P); };
   q(".zoom").oninput = () => { P.tile = +q(".zoom").value; list.style.setProperty("--tile", P.tile + "px"); }; q(".zoom").onchange = () => savePane(P);
   q(".refresh").onclick = () => { DIRSIZE.clear(); for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; 
@@ -882,12 +950,14 @@ function wirePane(P) {
   flag(".cs", "cs", () => { rebuildMask(P); refilter(P); }); flag(".rec", "rec", () => refilter(P)); flag(".hidden", "hidden", () => refilter(P)); flag(".ff", "ff"); flag(".heavy", "heavy", () => needScan(P) && startScan(P));
   q(".fbtn").onclick = () => { P.fopen = !P.fopen; savePane(P); filterBadge(P); };
   q(".helpBtn").onclick = () => { const h = q(".help"); h.style.display = h.style.display === "block" ? "none" : "block"; };
+  const lbox = q(".lchips");
+  for (const [c, name] of LABEL_COLORS) { const b = document.createElement("button"); b.className = "lchip"; b.dataset.c = c; b.title = "Show only: " + name; b.style.background = `var(--l-${c})`; b.onclick = () => { P.lf.has(c) ? P.lf.delete(c) : P.lf.add(c); paintLchips(P); refilter(P); }; lbox.append(b); }
   const box = q(".types");
   for (const [k, label] of [["folders", "Folders"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { P.types.has(k) ? P.types.delete(k) : P.types.add(k); paintTypes(P); refilter(P); }; box.append(b); }
   const checkSize = () => { for (const s of [".smin", ".smax"]) q(s).classList.toggle("bad", isNaN(parseSize(q(s).value))); P.smin = q(".smin").value; P.smax = q(".smax").value; };
   for (const s of [".smin", ".smax"]) q(s).oninput = () => { checkSize(); clearTimeout(P.tm); P.tm = setTimeout(() => refilter(P), 250); };
   q(".date").onchange = () => { P.date = q(".date").value; refilter(P); };
-  q(".reset").onclick = () => { q(".mask").value = ""; P.mask = ""; P.types.clear(); q(".smin").value = q(".smax").value = ""; P.smin = P.smax = ""; q(".date").value = "0"; P.date = "0"; q(".clearMask").style.display = "none"; paintTypes(P); refilter(P); };
+  q(".reset").onclick = () => { q(".mask").value = ""; P.mask = ""; P.types.clear(); P.lf.clear(); paintLchips(P); q(".smin").value = q(".smax").value = ""; P.smin = P.smax = ""; q(".date").value = "0"; P.date = "0"; q(".clearMask").style.display = "none"; paintTypes(P); refilter(P); };
 
   list.addEventListener("mousedown", (ev) => {
     const row = ev.target.closest(".row"); if (!row) { if (ev.target === list) { P.sel.clear(); paintSel(P); } return; }
@@ -900,13 +970,13 @@ function wirePane(P) {
   list.addEventListener("click", (ev) => { const row = ev.target.closest(".row"); if (row && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey && P.sel.size > 1) { const e = P.V[+row.dataset.i]; P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); } });
   list.addEventListener("dblclick", (ev) => { const row = ev.target.closest(".row"); if (row) openEntry(P, P.V[+row.dataset.i]); });
   list.addEventListener("contextmenu", (ev) => {
-    ev.preventDefault(); if (!desktop?.Menu) return;
+    ev.preventDefault(); if (!desktop?.Menu) return; const cx = ev.clientX, cy = ev.clientY;
     const row = ev.target.closest(".row"); if (row) { const e = P.V[+row.dataset.i]; if (!P.sel.has(e.path)) { P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); } }
     const s = selected(P), one = s.length === 1 ? s[0] : null, items = [];
     if (one) items.push({ label: one.isDir ? "Open folder" : "Open", click: () => openEntry(P, one) }, { label: "Quick Look", click: qlOpen }, { label: revealLabel, click: () => (P.rec && one.rel.includes("/") ? revealInFolder(P, one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
     if (s.length && split) items.push({ label: "Copy to other pane", click: () => toOther(P, "copy") }, { label: "Move to other pane", click: () => toOther(P, "move") }, { type: "separator" });
     if (s.length) items.push({ label: "Copy", click: () => doCopy(P, "copy") }, { label: "Cut", click: () => doCopy(P, "cut") });
-    if (s.length) items.push({ label: "Archive", click: () => doArchive(P) });
+    if (s.length) items.push({ label: "Label…", click: () => showLabelPop(P, cx, cy) }, { label: "Archive", click: () => doArchive(P) });
     if (s.some((e) => !e.isDir && ARC_EXT.has(e.ext))) items.push({ label: "Extract", click: () => doUnarchive(P) });
     if (s.some((e) => e.isDir)) items.push({ label: "Calculate size", click: () => doCalc(P) });
     items.push({ label: "Paste", enabled: !!S.clip, click: () => doPaste(P) });
@@ -986,11 +1056,13 @@ document.addEventListener("keydown", (e) => {
   if (mod && kl === "f") { e.preventDefault(); A.q(".mask").focus(); A.q(".mask").select(); return; }
   if (mod && kl === "l") { e.preventDefault(); enterPathEdit(A); return; }
   if (mod && kl === "d") { e.preventDefault(); setSplit(!split); return; }
+  if (k === "Escape" && $("#lblPop").style.display === "block") { hideLabelPop(); return; }
   if (k === "Escape" && document.activeElement === A.q(".mask")) { A.q(".clearMask").click(); A.list.focus(); return; }
   if (e.altKey && k === "ArrowLeft") { e.preventDefault(); return goBack(A); }
   if (e.altKey && k === "ArrowRight") { e.preventDefault(); return goFwd(A); }
   if (inField) return;
   const P = A, s = selected(P);
+  { const m = e.altKey && !mod && /^(Digit|Numpad)([0-7])$/.exec(e.code); if (m) { e.preventDefault(); setLabel(P, m[2] === "0" ? null : LABEL_COLORS[+m[2] - 1][0]); return; } }
   if (k === " ") { e.preventDefault(); qlOpen(); }
   else if (k === "Tab" && split) { e.preventDefault(); setActive(panes[1 - P.id]); panes[1 - P.id].list.focus(); }
   else if (k === "F5") { e.preventDefault(); toOther(P, "copy"); }
@@ -1028,6 +1100,7 @@ function showWelcome(text, btn, fn) { $("#wText").textContent = text; $("#wBtn")
 async function start() {
   $("#welcome").style.display = "none";
   if (!DEMO) { HOME = norm(await desktop.os.homedir()); desktop.app.dock.setIcon(drawIcon()).catch(() => {}); desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 44, width: 1280, height: 760, minWidth: 760, minHeight: 440 }).catch(() => {}); }
+  await loadLabels();
   if (!panes.length) {
     panes.push(createPane(0), createPane(1)); panes[1].el.style.display = "none";
     const sp = document.createElement("div"); sp.id = "paneSplit"; sp.className = "vsplit"; sp.title = "Drag to resize · double-click to reset"; sp.style.display = "none"; panes[0].el.after(sp); initSplitters();
@@ -1046,6 +1119,7 @@ async function boot() {
   }
   const perm = await desktop.permissions.state("full-access").catch(() => "unavailable");
   if (perm === "granted") return start();
+  if (perm === "prompt") { const r = await desktop.permissions.request(["full-access"]).catch(() => null); if (r && r["full-access"] === "granted") return start(); }
   if (perm === "prompt") return showWelcome("To show and modify your files, this app needs full access to the file system. Deleting always goes to the Trash and asks for confirmation.", "Grant access", async () => { const r = await desktop.permissions.request(["full-access"]).catch(() => ({})); if (r["full-access"] === "granted") start(); else boot(); });
   showWelcome(perm === "denied" ? "File access was denied. You can enable it in the app permissions." : "File access is unavailable right now (the app may still be installing, or a different organization is selected).", perm === "denied" ? "Open permissions" : "Try again", async () => { if (perm === "denied") await desktop.permissions.manage().catch(() => {}); boot(); });
 }
