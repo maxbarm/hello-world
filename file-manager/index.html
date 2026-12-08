@@ -139,12 +139,11 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 #qlHead .tt{flex:1;min-width:0}
 #qlName{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qlMeta{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#qlBody{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;background:var(--bg)}
-#qlBody img,#qlBody video{max-width:100%;max-height:100%;object-fit:contain;display:block}
-#qlBody img.checker{background:conic-gradient(#8883 25%,#0000 0 50%,#8883 0 75%,#0000 0) 0 0/16px 16px}
+#qlBody{flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
+#qlBody img,#qlBody video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #qlBody audio{width:min(480px,86%)}
-#qlBody pre{margin:0;padding:16px 18px;width:100%;height:100%;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;-webkit-user-select:text;user-select:text;align-self:start}
-#qlBody .pdf{width:100%;height:100%;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+#qlBody pre{position:absolute;inset:0;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;-webkit-user-select:text;user-select:text}
+#qlBody .pdf{position:absolute;inset:0;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
 #qlBody .pdf canvas{max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 #qlBody .card{text-align:center;color:var(--muted);padding:30px}
 #qlBody .card svg{width:84px;height:84px;margin-bottom:10px}
@@ -768,7 +767,7 @@ async function qlShow(e) {
     if (e.isDir) { let n = "?"; try { n = (await fs.readdir(e.path)).length; } catch {} return set(qlCard(e, "Items inside: " + n)); }
     const ext = e.ext; const size = e.stat ? e.size : (await fs.stat(e.path)).size;
     const blobOf = async (type, max) => { if (size > max) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) throw new Error("stale"); QL.url = URL.createObjectURL(new Blob([u8], { type })); return u8; };
-    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.className = "checker"; im.onerror = () => set(qlCard(e, "Could not display the image")); return set(im); }
+    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.onerror = () => set(qlCard(e, "Could not display the image")); return set(im); }
     if (VID[ext]) { await blobOf(VID[ext], MAX.media); const v = document.createElement("video"); v.src = QL.url; v.controls = true; v.autoplay = true; v.onerror = () => set(qlCard(e, "This video format is not supported in the preview")); return set(v); }
     if (AUD[ext]) { await blobOf(AUD[ext], MAX.media); const a = document.createElement("audio"); a.src = QL.url; a.controls = true; a.autoplay = true; a.onerror = () => set(qlCard(e, "This audio format is not supported in the preview")); return set(a); }
     if (ext === "pdf") {
