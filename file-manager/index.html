@@ -232,12 +232,16 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
     <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> попередній / наступний</span><span><kbd>Пробіл</kbd> / <kbd>Esc</kbd> закрити</span><span><kbd>Enter</kbd> відкрити у програмі</span></div>
   </div>
 </div>
+<div id="fatal" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#3a1518;color:#ffd7d7;border:1px solid #ff6b6b;border-radius:8px;padding:10px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text;white-space:pre-wrap"></div>
 <div id="toast"></div>
 <div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Скасувати</button><button id="dOk" class="ok">OK</button></div></div></div>
 <div id="welcome"><div class="box"><h2>Файловий менеджер</h2><p id="wText"></p><button id="wBtn"></button></div></div>
 
 <script type="module">
 const $ = (s) => document.querySelector(s);
+const showFatal = (m) => { const f = $("#fatal"); f.style.display = "block"; f.textContent = "Помилка: " + String(m?.stack || m?.message || m).slice(0, 900); };
+window.addEventListener("error", (ev) => showFatal(ev.error || ev.message));
+window.addEventListener("unhandledrejection", (ev) => showFatal(ev.reason));
 const desktop = await claude.use("desktop").catch(() => null);
 
 /* ---------- файлова система: справжня або демо ---------- */
@@ -297,7 +301,7 @@ function makeMock() {
 
 if (DEMO) { fs = makeMock(); shell = { openPath: async () => { throw new Error("ENOSYS: у демо-режимі недоступно"); }, showItemInFolder: async () => {}, trashItem: async () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); } }; }
 else { fs = desktop.fs; shell = desktop.shell; osPlatform = await desktop.os.platform().catch(() => "darwin"); }
-fs.lstat = fs.lstat || fs.stat;
+const lstat = (p) => (fs.lstat ? fs.lstat(p) : fs.stat(p));   // fs у застосунку заморожений — не присвоювати його полям
 const isWin = osPlatform === "win32";
 if (osPlatform === "darwin" && !DEMO) $("#top").classList.add("mac");
 
@@ -518,7 +522,7 @@ async function statBatch(P, list, tok, getTok) {
   const worker = async () => {
     while (i < list.length && getTok() === tok) {
       const e = list[i++];
-      try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; if (!e.calc) e.size = e.isDir ? 0 : st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await fs.lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
+      try { const st = await fs.stat(e.path); e.isDir = st.isDirectory; if (!e.calc) e.size = e.isDir ? 0 : st.size; e.mtime = st.mtimeMs; if (!e.isDir) e.ext = extOf(e.name); } catch { try { const st = await lstat(e.path); e.size = st.size; e.mtime = st.mtimeMs; } catch {} }
       e.stat = true; if (++since >= 400) { since = 0; render(P); }
     }
   };
@@ -596,7 +600,7 @@ function ask({ title, text = "", input = null, ok = "OK", danger = false }) {
 const selected = (P) => P.V.filter((e) => P.sel.has(e.path));
 const demoGuard = () => { if (DEMO) { toast("У демо-режимі зміни вимкнено. Встановіть застосунок.", true); return true; } return false; };
 async function uniqueIn(dir, name) { let t = join(dir, name); if (!(await fs.exists(t))) return t; const i = name.lastIndexOf("."); const b = i > 0 ? name.slice(0, i) : name, x = i > 0 ? name.slice(i) : ""; for (let n = 1; ; n++) { t = join(dir, `${b} (копія${n > 1 ? " " + n : ""})${x}`); if (!(await fs.exists(t))) return t; } }
-async function copyRec(src, dst) { const st = await fs.lstat(src); if (st.isDirectory) { await fs.mkdir(dst, { recursive: true }); for (const e of await fs.readdir(src)) await copyRec(join(src, e.name), join(dst, e.name)); } else await fs.copyFile(src, dst); }
+async function copyRec(src, dst) { const st = await lstat(src); if (st.isDirectory) { await fs.mkdir(dst, { recursive: true }); for (const e of await fs.readdir(src)) await copyRec(join(src, e.name), join(dst, e.name)); } else await fs.copyFile(src, dst); }
 function doCopy(P, mode) { const s = selected(P); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Вирізано: " : "Скопійовано: ") + s.length); }
 async function transfer(mode, paths, dst) {
   if (demoGuard() || !paths.length) return; const names = []; let n = 0;
@@ -683,7 +687,7 @@ async function walkSize(root) {
   while (stack.length) {
     const d = stack.pop(); let list; try { list = await fs.readdir(d); } catch { continue; }
     const files = []; for (const x of list) { if (x.isDirectory && !x.isSymbolicLink) stack.push(join(d, x.name)); else files.push(join(d, x.name)); }
-    for (let i = 0; i < files.length; i += 32) total += (await Promise.all(files.slice(i, i + 32).map((f) => fs.lstat(f).then((st) => (st.isFile ? st.size : 0), () => 0)))).reduce((a, b) => a + b, 0);
+    for (let i = 0; i < files.length; i += 32) total += (await Promise.all(files.slice(i, i + 32).map((f) => lstat(f).then((st) => (st.isFile ? st.size : 0), () => 0)))).reduce((a, b) => a + b, 0);
   }
   return total;
 }
