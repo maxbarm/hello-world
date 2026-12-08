@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Файловий менеджер</title>
+<title>File Manager</title>
 <meta name="claude:search" content="Dual-pane desktop file manager with a folder sidebar, sortable columns and powerful filtering. Search files by glob mask (*.png, IMG_??.jpg, *.{jpg,png}, !*thumb*), type chips, size and date filters, optionally through all subfolders. Press Space for a macOS-style Quick Look preview of images, text, video, audio and PDF. Copy and move between two folders, rename and trash files. Resembles Finder, Explorer or Total Commander; works as an installed desktop app, with a demo mode in the browser.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
@@ -99,6 +99,8 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 .tile .thumb.vid:has(img)::after{content:"▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:14px;padding-left:2px;pointer-events:none}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
 .acts button{font-size:12px;padding:3px 10px}
+.acts button.danger:not(:disabled){color:var(--danger);border-color:color-mix(in srgb,var(--danger) 55%,var(--line))}
+.acts button.danger:not(:disabled):hover{background:color-mix(in srgb,var(--danger) 15%,var(--panel2));border-color:var(--danger)}
 .zoom{display:none;width:90px;height:14px;padding:0;border:none;background:none;accent-color:var(--accent);align-self:center}
 .pane.gridmode .zoom{display:block}
 .empty{display:none;padding:50px 20px;text-align:center;color:var(--muted)}
@@ -144,14 +146,14 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 <body>
 
 <div id="top">
-  <span class="ttl">Файли</span>
-  <button id="btnSplit" title="Дві панелі (Ctrl/Cmd+D)">◫ Дві панелі</button>
-  <button id="btnCopy" title="Копіювати вибране в папку іншої панелі (F5)">Копіювати →</button>
-  <button id="btnMove" title="Перемістити вибране в папку іншої панелі (F6)">Перемістити →</button>
+  <span class="ttl">Files</span>
+  <button id="btnSplit" title="Dual pane (Ctrl/Cmd+D)">◫ Dual pane</button>
+  <button id="btnCopy" title="Copy selection to the other pane’s folder (F5)">Copy →</button>
+  <button id="btnMove" title="Move selection to the other pane’s folder (F6)">Move →</button>
   <span class="sp"></span>
-  <button id="btnQL" title="Швидкий перегляд (Пробіл)">👁 Перегляд <kbd>Пробіл</kbd></button>
+  <button id="btnQL" title="Quick Look (Space)">👁 Preview <kbd>Space</kbd></button>
 </div>
-<div id="demo"><span>Демо-режим: умовні файли, лише перегляд. Для справжніх файлів встановіть як застосунок.</span><button id="installBtn" style="display:none">Встановити як застосунок</button></div>
+<div id="demo"><span>Demo mode: sample files, read-only. Install as an app to use your real files.</span><button id="installBtn" style="display:none">Install as app</button></div>
 
 <div id="main">
   <div id="side"></div>
@@ -161,90 +163,91 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 <template id="paneTpl">
   <div class="pane">
     <div class="nav">
-      <button class="icon back" title="Назад (Alt+←)">←</button>
-      <button class="icon fwd" title="Вперед (Alt+→)">→</button>
-      <button class="icon up" title="Вгору (Backspace)">↑</button>
-      <button class="icon refresh" title="Оновити (Ctrl/Cmd+R)">⟳</button>
-      <button class="icon viewBtn" title="Вигляд: список / іконки (Ctrl/Cmd+1, 2)">▦</button>
-      <input class="path" spellcheck="false" title="Шлях (Ctrl/Cmd+L)">
-      <button class="icon newDir" title="Нова папка">＋</button>
+      <button class="icon back" title="Back (Alt+←)">←</button>
+      <button class="icon fwd" title="Forward (Alt+→)">→</button>
+      <button class="icon up" title="Up (Backspace)">↑</button>
+      <button class="icon refresh" title="Refresh (Ctrl/Cmd+R)">⟳</button>
+      <button class="icon viewBtn" title="View: list / icons (Ctrl/Cmd+1, 2)">▦</button>
+      <input class="path" spellcheck="false" title="Path (Ctrl/Cmd+L)">
     </div>
     <div class="acts">
-      <button class="aZip" title="Стиснути вибране в .zip">Архівувати</button>
-      <button class="aUnzip" title="Розпакувати вибраний архів у нову папку">Розпакувати</button>
-      <button class="aCalc" title="Порахувати розмір вибраних папок (або всіх папок, якщо нічого не вибрано)">Σ Розрахувати розмір</button>
+      <button class="aNew" title="Create a new folder here">New folder</button>
+      <button class="aZip" title="Compress selection to .zip">Archive</button>
+      <button class="aUnzip" title="Extract the selected archive into a new folder">Extract</button>
+      <button class="aCalc" title="Calculate the size of selected folders (or of all folders if nothing is selected)">Σ Calculate size</button>
+      <button class="aDel danger" title="Move the selected items to the Trash (Delete)">Delete</button>
     </div>
     <div class="bar2">
       <div class="maskWrap">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input class="mask" spellcheck="false" placeholder="Маска: *.png  IMG_??.jpg  *.{jpg,png}  !*thumb*">
-        <button class="clearMask" title="Очистити (Esc)">✕</button>
+        <input class="mask" spellcheck="false" placeholder="Mask: *.png  IMG_??.jpg  *.{jpg,png}  !*thumb*">
+        <button class="clearMask" title="Clear (Esc)">✕</button>
       </div>
-      <button class="cs" title="Враховувати регістр">Aa</button>
-      <button class="rec" title="Шукати в усіх вкладених папках">Підпапки</button>
-      <button class="fbtn" title="Фільтри за типом, розміром, датою">Фільтри</button>
-      <button class="icon helpBtn" title="Як писати маски">?</button>
+      <button class="cs" title="Match case">Aa</button>
+      <button class="rec" title="Search in all subfolders">Subfolders</button>
+      <button class="fbtn" title="Filter by type, size, date">Filters</button>
+      <button class="icon helpBtn" title="How to write masks">?</button>
     </div>
     <div class="help">
       <div class="grid">
-        <div><code>*</code> будь-які символи · <code>?</code> один символ</div>
-        <div><code>*.png</code> усі PNG · <code>IMG_????.jpg</code></div>
-        <div><code>*.{jpg,png,gif}</code> кілька розширень</div>
-        <div><code>[abc]</code> один із символів · <code>[0-9]</code> цифра</div>
-        <div><code>звіт</code> без * = містить «звіт» у назві</div>
-        <div><code>*.pdf *.docx</code> кілька масок через пробіл або <code>;</code> (АБО)</div>
-        <div><code>!*thumb*</code> виключити · <code>*.jpg !*thumb*</code></div>
-        <div>зі «/» — маска діє на шлях (<code>src/*.js</code>), <code>**</code> — будь-яка глибина</div>
+        <div><code>*</code> any characters · <code>?</code> one character</div>
+        <div><code>*.png</code> all PNGs · <code>IMG_????.jpg</code></div>
+        <div><code>*.{jpg,png,gif}</code> several extensions</div>
+        <div><code>[abc]</code> one of the characters · <code>[0-9]</code> a digit</div>
+        <div><code>report</code> without * = name contains “report”</div>
+        <div><code>*.pdf *.docx</code> several masks separated by space or <code>;</code> (OR)</div>
+        <div><code>!*thumb*</code> exclude · <code>*.jpg !*thumb*</code></div>
+        <div>with “/” — the mask matches the path (<code>src/*.js</code>), <code>**</code> — any depth</div>
       </div>
     </div>
     <div class="bar3">
       <div class="types"></div>
       <span class="sep"></span>
-      <label>Розмір <input class="sz smin" placeholder="від 1MB"> <input class="sz smax" placeholder="до 50MB"></label>
-      <label>Змінено
+      <label>Size <input class="sz smin" placeholder="from 1MB"> <input class="sz smax" placeholder="to 50MB"></label>
+      <label>Modified
         <select class="date">
-          <option value="0">будь-коли</option><option value="1">за добу</option><option value="7">за 7 днів</option>
-          <option value="30">за 30 днів</option><option value="365">за рік</option><option value="-365">старше року</option>
+          <option value="0">any time</option><option value="1">last 24 hours</option><option value="7">last 7 days</option>
+          <option value="30">last 30 days</option><option value="365">last year</option><option value="-365">older than a year</option>
         </select>
       </label>
       <span class="sep"></span>
-      <button class="chip hidden" title="Показувати приховані файли">Приховані</button>
-      <button class="chip ff on" title="Папки зверху">Папки зверху</button>
-      <button class="chip heavy on" title="Пропускати node_modules, .git тощо під час пошуку в підпапках">Без node_modules/.git</button>
-      <button class="chip reset">Скинути</button>
+      <button class="chip hidden" title="Show hidden files">Hidden</button>
+      <button class="chip ff on" title="Folders first">Folders first</button>
+      <button class="chip heavy on" title="Skip node_modules, .git, etc. when searching subfolders">No node_modules/.git</button>
+      <button class="chip reset">Reset</button>
     </div>
     <div class="head">
-      <div data-k="name">Назва <b class="arr"></b></div>
-      <div data-k="size" class="r">Розмір <b class="arr"></b></div>
-      <div data-k="mtime">Змінено <b class="arr"></b></div>
-      <div data-k="type" class="ty">Тип <b class="arr"></b></div>
+      <div data-k="name">Name <b class="arr"></b></div>
+      <div data-k="size" class="r">Size <b class="arr"></b></div>
+      <div data-k="mtime">Modified <b class="arr"></b></div>
+      <div data-k="type" class="ty">Type <b class="arr"></b></div>
     </div>
     <div class="list" tabindex="0"></div>
-    <div class="empty">Нічого не знайдено за цими фільтрами</div>
-    <div class="status"><span class="stCount"></span><span class="stSel"></span><span class="sp"></span><input type="range" class="zoom" min="84" max="240" step="4" title="Розмір іконок"><span class="stScan"></span></div>
+    <div class="empty">Nothing found for these filters</div>
+    <div class="status"><span class="stCount"></span><span class="stSel"></span><span class="sp"></span><input type="range" class="zoom" min="84" max="240" step="4" title="Icon size"><span class="stScan"></span></div>
   </div>
 </template>
 
 <div id="ql">
   <div id="qlBox">
-    <div id="qlHead"><span id="qlIcon"></span><div class="tt"><div id="qlName"></div><div id="qlMeta"></div></div><button id="qlOpen">Відкрити у програмі</button><button class="icon" id="qlClose" title="Закрити (Esc)">✕</button></div>
+    <div id="qlHead"><span id="qlIcon"></span><div class="tt"><div id="qlName"></div><div id="qlMeta"></div></div><button id="qlOpen">Open in app</button><button class="icon" id="qlClose" title="Close (Esc)">✕</button></div>
     <div id="qlBody"></div>
-    <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> попередній / наступний</span><span><kbd>Пробіл</kbd> / <kbd>Esc</kbd> закрити</span><span><kbd>Enter</kbd> відкрити у програмі</span></div>
+    <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> previous / next</span><span><kbd>Space</kbd> / <kbd>Esc</kbd> close</span><span><kbd>Enter</kbd> open in app</span></div>
   </div>
 </div>
 <div id="fatal" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#3a1518;color:#ffd7d7;border:1px solid #ff6b6b;border-radius:8px;padding:10px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text;white-space:pre-wrap"></div>
 <div id="toast"></div>
-<div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Скасувати</button><button id="dOk" class="ok">OK</button></div></div></div>
-<div id="welcome"><div class="box"><h2>Файловий менеджер</h2><p id="wText"></p><button id="wBtn"></button></div></div>
+<div id="dlgBack"><div id="dlg"><h3 id="dTitle"></h3><p id="dText"></p><input id="dInput" spellcheck="false"><div class="btns"><button id="dCancel">Cancel</button><button id="dOk" class="ok">OK</button></div></div></div>
+<div id="welcome"><div class="box"><h2>File Manager</h2><p id="wText"></p><button id="wBtn"></button></div></div>
 
 <script type="module">
 const $ = (s) => document.querySelector(s);
-const showFatal = (m) => { const f = $("#fatal"); f.style.display = "block"; f.textContent = "Помилка: " + String(m?.stack || m?.message || m).slice(0, 900); };
+const showFatal = (m) => { const f = $("#fatal"); f.style.display = "block"; f.textContent = "Error: " + String(m?.stack || m?.message || m).slice(0, 900); };
 window.addEventListener("error", (ev) => showFatal(ev.error || ev.message));
 window.addEventListener("unhandledrejection", (ev) => showFatal(ev.reason));
 const desktop = await claude.use("desktop").catch(() => null);
 
-/* ---------- файлова система: справжня або демо ---------- */
+/* ---------- file system: real or demo ---------- */
 const DEMO = !desktop?.fs;
 let fs, shell, osPlatform = "darwin", HOME = "/Users/demo";
 
@@ -255,22 +258,22 @@ function makeMock() {
   D("/Users", [["demo", "d"]]);
   D("/Applications", [["Safari.app", "d"], ["Notes.app", "d"]]);
   D("/Users/demo", [["Desktop", "d", 0, 2], ["Documents", "d", 0, 1], ["Downloads", "d", 0, 0], ["Pictures", "d", 0, 9], ["Music", "d", 0, 40], ["Movies", "d", 0, 60], [".config", "d", 0, 3], ["notes.txt", "f", 2300, 4], [".zshrc", "f", 1200, 120]]);
-  D("/Users/demo/Desktop", [["Знімок екрана 2026-12-01.png", "f", 912000, 6], ["todo.md", "f", 1400, 1]]);
-  D("/Users/demo/Documents", [["Звіт_2026.pdf", "f", 2400000, 12], ["Бюджет.xlsx", "f", 88000, 3], ["Договір_оренди.docx", "f", 54000, 80], ["Резюме.pdf", "f", 310000, 200], ["readme.md", "f", 3900, 15], ["Проєкт", "d", 0, 2], ["Архів 2024", "d", 0, 400]]);
-  D("/Users/demo/Documents/Проєкт", [["index.html", "f", 4200, 2], ["app.js", "f", 38000, 2], ["style.css", "f", 9100, 5], ["data.json", "f", 120000, 7], ["node_modules", "d", 0, 30], ["src", "d", 0, 2]]);
-  D("/Users/demo/Documents/Проєкт/node_modules", [["left-pad.js", "f", 900, 90], ["thumb.js", "f", 400, 90]]);
-  D("/Users/demo/Documents/Проєкт/src", [["main.js", "f", 12000, 2], ["util.js", "f", 5000, 3], ["main.test.js", "f", 2100, 3]]);
-  D("/Users/demo/Documents/Архів 2024", [["Звіт_2024.pdf", "f", 1900000, 420], ["Бюджет_2024.xlsx", "f", 64000, 430]]);
-  D("/Users/demo/Downloads", [["IMG_0412.jpg", "f", 3400000, 0], ["IMG_0413.jpg", "f", 3100000, 0], ["IMG_0413_thumb.jpg", "f", 24000, 0], ["IMG_0414.heic", "f", 2800000, 1], ["installer.dmg", "f", 184000000, 5], ["архів.zip", "f", 52000000, 8], ["презентація.pptx", "f", 7800000, 11], ["invoice_2026-03.pdf", "f", 120000, 270], ["invoice_2026-04.pdf", "f", 118000, 240], ["invoice_2026-11.pdf", "f", 131000, 20], ["setup.exe", "f", 9000000, 33]]);
-  D("/Users/demo/Pictures", [["Відпустка", "d", 0, 150], ["logo.svg", "f", 6400, 50], ["photo.png", "f", 1800000, 22], ["banner.png", "f", 640000, 22]]);
-  D("/Users/demo/Pictures/Відпустка", Array.from({ length: 12 }, (_, i) => ["IMG_" + String(1001 + i) + ".jpg", "f", 2000000 + i * 91000, 150]));
+  D("/Users/demo/Desktop", [["Screenshot 2026-12-01.png", "f", 912000, 6], ["todo.md", "f", 1400, 1]]);
+  D("/Users/demo/Documents", [["Report_2026.pdf", "f", 2400000, 12], ["Budget.xlsx", "f", 88000, 3], ["Lease_agreement.docx", "f", 54000, 80], ["Resume.pdf", "f", 310000, 200], ["readme.md", "f", 3900, 15], ["Project", "d", 0, 2], ["Archive 2024", "d", 0, 400]]);
+  D("/Users/demo/Documents/Project", [["index.html", "f", 4200, 2], ["app.js", "f", 38000, 2], ["style.css", "f", 9100, 5], ["data.json", "f", 120000, 7], ["node_modules", "d", 0, 30], ["src", "d", 0, 2]]);
+  D("/Users/demo/Documents/Project/node_modules", [["left-pad.js", "f", 900, 90], ["thumb.js", "f", 400, 90]]);
+  D("/Users/demo/Documents/Project/src", [["main.js", "f", 12000, 2], ["util.js", "f", 5000, 3], ["main.test.js", "f", 2100, 3]]);
+  D("/Users/demo/Documents/Archive 2024", [["Report_2024.pdf", "f", 1900000, 420], ["Budget_2024.xlsx", "f", 64000, 430]]);
+  D("/Users/demo/Downloads", [["IMG_0412.jpg", "f", 3400000, 0], ["IMG_0413.jpg", "f", 3100000, 0], ["IMG_0413_thumb.jpg", "f", 24000, 0], ["IMG_0414.heic", "f", 2800000, 1], ["installer.dmg", "f", 184000000, 5], ["archive.zip", "f", 52000000, 8], ["presentation.pptx", "f", 7800000, 11], ["invoice_2026-03.pdf", "f", 120000, 270], ["invoice_2026-04.pdf", "f", 118000, 240], ["invoice_2026-11.pdf", "f", 131000, 20], ["setup.exe", "f", 9000000, 33]]);
+  D("/Users/demo/Pictures", [["Vacation", "d", 0, 150], ["logo.svg", "f", 6400, 50], ["photo.png", "f", 1800000, 22], ["banner.png", "f", 640000, 22]]);
+  D("/Users/demo/Pictures/Vacation", Array.from({ length: 12 }, (_, i) => ["IMG_" + String(1001 + i) + ".jpg", "f", 2000000 + i * 91000, 150]));
   D("/Users/demo/Music", [["track01.mp3", "f", 6200000, 300], ["track02.mp3", "f", 5800000, 300], ["podcast.m4a", "f", 41000000, 12]]);
   D("/Users/demo/Movies", [["clip.mp4", "f", 24000000, 70], ["screen.webm", "f", 9000000, 5], ["film.mkv", "f", 2100000000, 200]]);
   D("/Users/demo/.config", [["settings.json", "f", 800, 3]]);
   const find = (p) => { const i = p.lastIndexOf("/"); const par = i === 0 ? "/" : p.slice(0, i); return (T[par] || []).find((e) => e.name === p.slice(i + 1)); };
   const strip = ({ _s, _m, ...r }) => r;
-  const ro = () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); };
-  const SAMPLE = { json: '{\n  "name": "demo",\n  "version": "1.0.0",\n  "scripts": { "build": "vite build" }\n}\n', js: "export function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));\n", md: "# Демо\n\nЦе приклад **Markdown**-файлу.\n\n- перший пункт\n- другий пункт\n", txt: "Купити хліб, молоко та каву.\nЗустріч о 15:00.\n" };
+  const ro = () => { throw new Error("EPERM: changes are disabled in demo mode"); };
+  const SAMPLE = { json: '{\n  "name": "demo",\n  "version": "1.0.0",\n  "scripts": { "build": "vite build" }\n}\n', js: "export function add(a, b) {\n  return a + b;\n}\n\nconsole.log(add(2, 3));\n", md: "# Demo\n\nThis is a sample **Markdown** file.\n\n- first item\n- second item\n", txt: "Buy bread, milk and coffee.\nMeeting at 3 PM.\n" };
   let demoVid = null;
   async function demoVideo() {
     if (demoVid) return demoVid; const c = document.createElement("canvas"); c.width = 320; c.height = 200; const g = c.getContext("2d"); const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm" }); const parts = []; rec.ondataavailable = (ev) => parts.push(ev.data);
@@ -292,45 +295,45 @@ function makeMock() {
       const e = find(p); if (!e) throw new Error("ENOENT: " + p); const ext = e.name.split(".").pop().toLowerCase();
       if (["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].includes(ext)) return demoImage(e.name);
       if (["mp4", "webm", "mov"].includes(ext)) return demoVideo();
-      if (SAMPLE[ext] || ["css", "html", "py"].includes(ext)) { const s = SAMPLE[ext] || "/* демо */\nbody { margin: 0 }\n"; return enc ? s : new TextEncoder().encode(s); }
-      throw new Error("ENOTSUP: немає попереднього перегляду в демо");
+      if (SAMPLE[ext] || ["css", "html", "py"].includes(ext)) { const s = SAMPLE[ext] || "/* demo */\nbody { margin: 0 }\n"; return enc ? s : new TextEncoder().encode(s); }
+      throw new Error("ENOTSUP: no preview in demo");
     },
     mkdir: ro, rename: ro, copyFile: ro, rm: ro, writeFile: ro,
   };
 }
 
-if (DEMO) { fs = makeMock(); shell = { openPath: async () => { throw new Error("ENOSYS: у демо-режимі недоступно"); }, showItemInFolder: async () => {}, trashItem: async () => { throw new Error("EPERM: у демо-режимі зміни вимкнено"); } }; }
+if (DEMO) { fs = makeMock(); shell = { openPath: async () => { throw new Error("ENOSYS: unavailable in demo mode"); }, showItemInFolder: async () => {}, trashItem: async () => { throw new Error("EPERM: changes are disabled in demo mode"); } }; }
 else { fs = desktop.fs; shell = desktop.shell; osPlatform = await desktop.os.platform().catch(() => "darwin"); }
-const lstat = (p) => (fs.lstat ? fs.lstat(p) : fs.stat(p));   // fs у застосунку заморожений — не присвоювати його полям
+const lstat = (p) => (fs.lstat ? fs.lstat(p) : fs.stat(p));   // fs is frozen in the installed app — never assign to its fields
 const isWin = osPlatform === "win32";
 if (osPlatform === "darwin" && !DEMO) $("#top").classList.add("mac");
 
-/* ---------- утиліти ---------- */
+/* ---------- utilities ---------- */
 const norm = (p) => p.replace(/\\/g, "/");
 const join = (a, b) => (a.endsWith("/") ? a + b : a + "/" + b);
 const parentOf = (p) => { p = norm(p).replace(/\/+$/, ""); const i = p.lastIndexOf("/"); if (i <= 0) return /^[A-Za-z]:$/.test(p) ? p + "/" : "/"; const r = p.slice(0, i); return /^[A-Za-z]:$/.test(r) ? r + "/" : r; };
 const baseOf = (p) => { p = norm(p).replace(/\/+$/, ""); return p.slice(p.lastIndexOf("/") + 1) || p; };
 const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
-const fmtSize = (b) => { if (b == null) return "—"; const u = ["Б", "КБ", "МБ", "ГБ", "ТБ"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
+const fmtSize = (b) => { if (b == null) return "—"; const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + " " + u[i]; };
 const pad = (n) => String(n).padStart(2, "0");
 const fmtDate = (ms) => { if (!ms) return ""; const d = new Date(ms); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const parseSize = (s) => { s = s.trim().toLowerCase().replace(",", "."); if (!s) return null; const m = s.match(/^([\d.]+)\s*(b|k|kb|m|mb|g|gb|t|tb|б|кб|мб|гб)?$/); if (!m) return NaN; const k = { "": 1, b: 1, "б": 1, k: 1024, kb: 1024, "кб": 1024, m: 1048576, mb: 1048576, "мб": 1048576, g: 1073741824, gb: 1073741824, "гб": 1073741824, t: 1099511627776, tb: 1099511627776 }[m[2] || ""]; return parseFloat(m[1]) * k; };
+const parseSize = (s) => { s = s.trim().toLowerCase().replace(",", "."); if (!s) return null; const m = s.match(/^([\d.]+)\s*(b|k|kb|m|mb|g|gb|t|tb)?$/); if (!m) return NaN; const k = { "": 1, b: 1, k: 1024, kb: 1024, m: 1048576, mb: 1048576, g: 1073741824, gb: 1073741824, t: 1099511627776, tb: 1099511627776 }[m[2] || ""]; return parseFloat(m[1]) * k; };
 const errMsg = (e) => String(e?.message || e).replace(/^[A-Z]+: ?/, "");
 
 const CATS = {
-  images: { label: "Зображення", color: "--f-img", ext: "png jpg jpeg gif webp svg bmp heic tiff ico avif" },
-  docs: { label: "Документи", color: "--f-doc", ext: "pdf doc docx xls xlsx ppt pptx txt md rtf odt csv pages numbers key" },
-  video: { label: "Відео", color: "--f-vid", ext: "mp4 mov mkv avi webm m4v" },
-  audio: { label: "Аудіо", color: "--f-aud", ext: "mp3 wav flac m4a aac ogg" },
-  archives: { label: "Архіви", color: "--f-arc", ext: "zip rar 7z tar gz tgz bz2 dmg iso" },
-  code: { label: "Код", color: "--f-code", ext: "js ts jsx tsx py rb go rs java c cpp h css html json yml yaml sh sql php swift kt" },
+  images: { label: "Images", color: "--f-img", ext: "png jpg jpeg gif webp svg bmp heic tiff ico avif" },
+  docs: { label: "Documents", color: "--f-doc", ext: "pdf doc docx xls xlsx ppt pptx txt md rtf odt csv pages numbers key" },
+  video: { label: "Video", color: "--f-vid", ext: "mp4 mov mkv avi webm m4v" },
+  audio: { label: "Audio", color: "--f-aud", ext: "mp3 wav flac m4a aac ogg" },
+  archives: { label: "Archives", color: "--f-arc", ext: "zip rar 7z tar gz tgz bz2 dmg iso" },
+  code: { label: "Code", color: "--f-code", ext: "js ts jsx tsx py rb go rs java c cpp h css html json yml yaml sh sql php swift kt" },
 };
 const EXT2CAT = {}; for (const [k, v] of Object.entries(CATS)) for (const e of v.ext.split(" ")) EXT2CAT[e] = k;
 const catOf = (e) => (e.isDir ? "folders" : EXT2CAT[e.ext] || "other");
 const HEAVY = new Set(["node_modules", ".git", ".svn", ".hg", "__pycache__", ".venv", "venv", ".cache", "Library", "AppData", "$RECYCLE.BIN"]);
 
-/* ---------- маски (glob) ---------- */
+/* ---------- masks (glob) ---------- */
 function globToRe(g) {
   let re = "", i = 0;
   while (i < g.length) {
@@ -355,7 +358,7 @@ function compileMask(str, cs) {
   test.empty = terms.length === 0; return test;
 }
 
-/* ---------- іконки ---------- */
+/* ---------- icons ---------- */
 function icon(e, cls = "ico") {
   const cat = catOf(e); const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", cls);
   if (e.isDir) s.innerHTML = '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2H19.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="var(--folder)"/>';
@@ -364,7 +367,7 @@ function icon(e, cls = "ico") {
   return s;
 }
 
-/* ---------- панелі ---------- */
+/* ---------- panes ---------- */
 const DIRSIZE = new Map();
 const panes = []; let A = null; let split = false;
 const S = { clip: null, drag: null };
@@ -385,7 +388,7 @@ const visiblePanes = () => (split ? panes : [panes[0]]);
 const otherPane = (P) => (split ? panes[1 - P.id] : null);
 function setActive(P) { A = P; panes.forEach((p) => p.el.classList.toggle("active", split && p === P)); sidebarMark(); updateTop(); }
 
-/* ---------- фільтри та сортування ---------- */
+/* ---------- filters and sorting ---------- */
 function rebuildMask(P) { try { P.maskFn = compileMask(P.mask, P.cs); P.q(".mask").classList.remove("bad"); } catch { P.maskFn = compileMask("", false); P.q(".mask").classList.add("bad"); } }
 const sizeLim = (P) => ({ min: parseSize(P.smin), max: parseSize(P.smax) });
 const needStatFilter = (P) => { const l = sizeLim(P); return (l.min != null && !isNaN(l.min)) || (l.max != null && !isNaN(l.max)) || P.date !== "0"; };
@@ -402,7 +405,7 @@ function passes(P, e) {
   }
   return true;
 }
-const collator = new Intl.Collator("uk", { numeric: true, sensitivity: "base" });
+const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 function view(P) {
   const a = P.entries.filter((e) => passes(P, e)); const { key, dir } = P.sort;
   a.sort((x, y) => {
@@ -414,7 +417,7 @@ function view(P) {
   return a;
 }
 
-/* ---------- відмальовування ---------- */
+/* ---------- rendering ---------- */
 function highlight(P, el, text) {
   const plain = P.mask.split(/[\s;]+/).filter((t) => t && t[0] !== "!" && !/[*?\[{\/]/.test(t));
   if (!plain.length) { el.textContent = text; return; }
@@ -423,7 +426,7 @@ function highlight(P, el, text) {
   el.append(text.slice(last));
 }
 const LIMIT = 3000;
-/* мініатюри зображень */
+/* image and video thumbnails */
 const THUMBS = new Map(), THUMB_JOBS = new Map(), VIDEO_EXT = new Set("mp4 m4v mov webm mkv avi ogv".split(" ")), THUMB_EXT = new Set("png jpg jpeg gif webp bmp svg avif ico mp4 m4v mov webm mkv avi ogv".split(" ")); let thumbActive = 0; const thumbWait = [];
 const canvasUrl = async (c) => { const blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.8)); return blob ? URL.createObjectURL(blob) : null; };
 async function imageThumb(e) {
@@ -438,7 +441,7 @@ async function imageThumb(e) {
 const waitEv = (el, ev, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error("timeout")), ms); el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); rej(new Error("decode")); }, { once: true }); });
 const VMIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", avi: "video/x-msvideo", ogv: "video/ogg" };
 async function videoThumb(e) {
-  if (osPlatform === "darwin" && !DEMO && ["mp4", "m4v", "mov"].includes(e.ext)) {   // системний генератор мініатюр macOS
+  if (osPlatform === "darwin" && !DEMO && ["mp4", "m4v", "mov"].includes(e.ext)) {   // macOS system thumbnail generator
     try {
       const tmp = join(norm(await desktop.os.tmpdir()), "fm-thumbs"); await fs.mkdir(tmp, { recursive: true });
       await run("qlmanage", ["-t", "-s", "280", "-o", tmp, e.path]); const out = join(tmp, baseOf(e.path) + ".png"); const u8 = await fs.readFile(out); fs.rm(out, { force: true }).catch(() => {});
@@ -446,7 +449,7 @@ async function videoThumb(e) {
     } catch {}
   }
   let src = null;
-  try {   // кадр із самого відео (до 120 МБ)
+  try {   // a frame from the video itself (up to 120 MB)
     if (e.stat && e.size > 120e6) return null; const u8 = await fs.readFile(e.path); src = URL.createObjectURL(new Blob([u8], { type: VMIME[e.ext] || "video/mp4" }));
     const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.playsInline = true; v.src = src; await waitEv(v, "loadeddata", 8000);
     const t = isFinite(v.duration) && v.duration > 0 ? Math.min(v.duration * 0.1, 5) : 0; if (t > 0) { v.currentTime = t; await waitEv(v, "seeked", 8000); }
@@ -483,7 +486,7 @@ function render(P) {
       const sub = e.rel.includes("/") ? parentOf(e.rel) : ""; if (sub && sub !== "/") { const p = document.createElement("span"); p.className = "p"; p.textContent = sub; n.append(p); }
       const sz = document.createElement("div"); sz.className = "c r"; sz.textContent = e.isDir ? (e.calc ? fmtSize(e.size) : "—") : e.stat ? fmtSize(e.size) : "";
       const dt = document.createElement("div"); dt.className = "c"; dt.textContent = e.stat ? fmtDate(e.mtime) : "";
-      const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Папка" : e.ext ? e.ext.toUpperCase() : "—";
+      const ty = document.createElement("div"); ty.className = "c ty"; ty.textContent = e.isDir ? "Folder" : e.ext ? e.ext.toUpperCase() : "—";
       r.append(n, sz, dt, ty);
     }
     frag.append(r); P.rowEls.push(r);
@@ -497,10 +500,10 @@ function paintSel(P) { P.rowEls.forEach((r, i) => r.classList.toggle("sel", P.se
 function paintCut() { panes.forEach((P) => P.rowEls.forEach((r, i) => r.classList.toggle("cut", !!S.clip && S.clip.mode === "cut" && S.clip.paths.includes(P.V[i]?.path)))); }
 function status(P) {
   const total = P.entries.length;
-  P.q(".stCount").textContent = `${P.V.length}${P.V.length !== total ? " з " + total : ""} елем.` + (P.V.length > LIMIT ? ` (показано ${LIMIT})` : "");
+  P.q(".stCount").textContent = `${P.V.length}${P.V.length !== total ? " of " + total : ""} items` + (P.V.length > LIMIT ? ` (showing ${LIMIT})` : "");
   const sel = P.V.filter((e) => P.sel.has(e.path));
-  P.q(".stSel").textContent = sel.length ? `Вибрано: ${sel.length}` + (sel.some((e) => !e.isDir || e.calc) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir && !e.calc ? 0 : e.size || 0), 0)) : "") : "";
-  P.q(".stScan").textContent = P.scanning ? "Пошук… " + P.scanInfo : P.truncated ? "Результат обмежено — уточніть маску" : P.scanInfo;
+  P.q(".stSel").textContent = sel.length ? `Selected: ${sel.length}` + (sel.some((e) => !e.isDir || e.calc) ? " · " + fmtSize(sel.reduce((a, e) => a + (e.isDir && !e.calc ? 0 : e.size || 0), 0)) : "") : "";
+  P.q(".stScan").textContent = P.scanning ? "Searching… " + P.scanInfo : P.truncated ? "Results limited — refine your mask" : P.scanInfo;
 }
 function toast(msg, err) { const t = $("#toast"); t.textContent = msg; t.className = err ? "err" : ""; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), err ? 5000 : 2200); }
 function updateTop() {
@@ -509,10 +512,10 @@ function updateTop() {
 }
 function filterBadge(P) {
   const n = P.types.size + (P.smin ? 1 : 0) + (P.smax ? 1 : 0) + (P.date !== "0" ? 1 : 0) + (P.hidden ? 1 : 0);
-  const b = P.q(".fbtn"); b.textContent = "Фільтри" + (n ? " · " + n : ""); b.classList.toggle("on", P.fopen); P.q(".bar3").style.display = P.fopen ? "flex" : "none";
+  const b = P.q(".fbtn"); b.textContent = "Filters" + (n ? " · " + n : ""); b.classList.toggle("on", P.fopen); P.q(".bar3").style.display = P.fopen ? "flex" : "none";
 }
 
-/* ---------- завантаження каталогу ---------- */
+/* ---------- loading a folder ---------- */
 function mkEntry(root, path, d) {
   const rel = norm(path).slice(norm(root).replace(/\/+$/, "").length + 1);
   return { name: d.name, path, rel: rel || d.name, isDir: d.isDirectory, isLink: d.isSymbolicLink, ext: d.isDirectory ? "" : extOf(d.name), stat: false, size: 0, mtime: 0 };
@@ -531,7 +534,7 @@ async function statBatch(P, list, tok, getTok) {
 async function load(P, path, opts = {}) {
   path = norm(path); if (path.length > 1) path = path.replace(/\/+$/, "") || "/"; if (/^[A-Za-z]:$/.test(path)) path += "/";
   const tok = ++P.loadTok; P.scanTok++; P.scanning = false; let list;
-  try { list = await fs.readdir(path); } catch (e) { toast("Не вдалося відкрити «" + path + "»: " + errMsg(e), true); P.q(".path").value = P.cwd; return false; }
+  try { list = await fs.readdir(path); } catch (e) { toast("Could not open “" + path + "”: " + errMsg(e), true); P.q(".path").value = P.cwd; return false; }
   if (tok !== P.loadTok) return;
   if (opts.push !== false && path !== P.cwd) { P.hist = P.hist.slice(0, P.hi + 1); P.hist.push(path); P.hi = P.hist.length - 1; }
   P.cwd = path; P.entries = list.map((d) => { const e = mkEntry(path, join(path, d.name), d); if (e.isDir && DIRSIZE.has(e.path)) { e.calc = true; e.size = DIRSIZE.get(e.path); } return e; }); P.sel = new Set(opts.select || []); P.last = -1; P.truncated = false; P.scanInfo = "";
@@ -554,36 +557,36 @@ async function startScan(P) {
         if (x.isDirectory && !x.isSymbolicLink && !(P.heavy && HEAVY.has(x.name))) queue.push(path);
         const e = mkEntry(root, path, x); if (cheapPass(P, e) && (P.maskFn.empty || P.maskFn(e.name, e.rel))) found.push(e);
       }
-      if (Date.now() - tl > 250) { tl = Date.now(); P.scanInfo = `знайдено ${found.length}, переглянуто ${seen}`; P.entries = found.slice(); render(P); await new Promise((r) => setTimeout(r)); }
+      if (Date.now() - tl > 250) { tl = Date.now(); P.scanInfo = `found ${found.length}, scanned ${seen}`; P.entries = found.slice(); render(P); await new Promise((r) => setTimeout(r)); }
     }
-  } catch (e) { toast("Помилка пошуку: " + errMsg(e), true); }
+  } catch (e) { toast("Search error: " + errMsg(e), true); }
   if (P.scanTok !== tok) return;
   P.truncated = found.length >= MAXFOUND || seen >= MAXSEEN; P.entries = found.slice(0, MAXFOUND);
-  P.scanInfo = `знайдено ${found.length}, переглянуто ${seen}, ${((Date.now() - t0) / 1000).toFixed(1)} с`; render(P);
+  P.scanInfo = `found ${found.length}, scanned ${seen}, ${((Date.now() - t0) / 1000).toFixed(1)} s`; render(P);
   await statBatch(P, P.entries, tok, () => P.scanTok);
   if (P.scanTok === tok) { P.scanning = false; render(P); }
 }
 function refilter(P) { rebuildMask(P); filterBadge(P); if (needScan(P)) startScan(P); else if (P.scanning || (P.rec && P.entries.some((e) => e.rel.includes("/")))) { P.scanTok++; P.scanning = false; reload(P); } else render(P); }
 
-/* ---------- навігація ---------- */
+/* ---------- navigation ---------- */
 function navButtons(P) { P.q(".back").disabled = P.hi <= 0; P.q(".fwd").disabled = P.hi >= P.hist.length - 1; P.q(".up").disabled = parentOf(P.cwd) === P.cwd; }
 const goBack = (P) => { if (P.hi > 0) { P.hi--; load(P, P.hist[P.hi], { push: false }); } };
 const goFwd = (P) => { if (P.hi < P.hist.length - 1) { P.hi++; load(P, P.hist[P.hi], { push: false }); } };
 const goUp = (P) => { const p = parentOf(P.cwd); if (p !== P.cwd) load(P, p, { select: [P.cwd] }); };
-function openEntry(P, e) { if (e.isDir) load(P, e.path); else shell.openPath(e.path).catch((x) => toast("Не вдалося відкрити: " + errMsg(x), true)); }
+function openEntry(P, e) { if (e.isDir) load(P, e.path); else shell.openPath(e.path).catch((x) => toast("Could not open: " + errMsg(x), true)); }
 
-/* ---------- бічна панель ---------- */
+/* ---------- sidebar ---------- */
 async function buildSide() {
   const side = $("#side"); side.textContent = "";
-  const defs = [["Домівка", HOME], ["Робочий стіл", "Desktop"], ["Документи", "Documents"], ["Завантаження", "Downloads"], ["Зображення", "Pictures"], ["Музика", "Music"], [isWin ? "Відео" : "Фільми", isWin ? "Videos" : "Movies"]];
-  const h = document.createElement("h4"); h.textContent = "Місця"; side.append(h);
+  const defs = [["Home", HOME], ["Desktop", "Desktop"], ["Documents", "Documents"], ["Downloads", "Downloads"], ["Pictures", "Pictures"], ["Music", "Music"], [isWin ? "Videos" : "Movies", isWin ? "Videos" : "Movies"]];
+  const h = document.createElement("h4"); h.textContent = "Places"; side.append(h);
   const add = (label, p) => { const d = document.createElement("div"); d.className = "place"; d.dataset.p = p; d.append(icon({ isDir: true }), document.createTextNode(label)); d.title = p; d.onclick = () => load(A, p); side.append(d); };
   for (const [label, rel] of defs) { const p = rel === HOME ? HOME : join(HOME, rel); if (rel === HOME || (await fs.exists(p).catch(() => false))) add(label, p); }
-  const h2 = document.createElement("h4"); h2.textContent = "Комп'ютер"; side.append(h2); add(isWin ? "Диск C:" : "Корінь /", isWin ? "C:/" : "/"); sidebarMark();
+  const h2 = document.createElement("h4"); h2.textContent = "Computer"; side.append(h2); add(isWin ? "Drive C:" : "Root /", isWin ? "C:/" : "/"); sidebarMark();
 }
 function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", !!A && p.dataset.p === A.cwd)); }
 
-/* ---------- діалоги ---------- */
+/* ---------- dialogs ---------- */
 function ask({ title, text = "", input = null, ok = "OK", danger = false }) {
   return new Promise((res) => {
     $("#dTitle").textContent = title; $("#dText").textContent = text; $("#dText").style.display = text ? "block" : "none";
@@ -596,82 +599,82 @@ function ask({ title, text = "", input = null, ok = "OK", danger = false }) {
   });
 }
 
-/* ---------- операції з файлами ---------- */
+/* ---------- file operations ---------- */
 const selected = (P) => P.V.filter((e) => P.sel.has(e.path));
-const demoGuard = () => { if (DEMO) { toast("У демо-режимі зміни вимкнено. Встановіть застосунок.", true); return true; } return false; };
-async function uniqueIn(dir, name) { let t = join(dir, name); if (!(await fs.exists(t))) return t; const i = name.lastIndexOf("."); const b = i > 0 ? name.slice(0, i) : name, x = i > 0 ? name.slice(i) : ""; for (let n = 1; ; n++) { t = join(dir, `${b} (копія${n > 1 ? " " + n : ""})${x}`); if (!(await fs.exists(t))) return t; } }
+const demoGuard = () => { if (DEMO) { toast("Changes are disabled in demo mode. Install the app.", true); return true; } return false; };
+async function uniqueIn(dir, name) { let t = join(dir, name); if (!(await fs.exists(t))) return t; const i = name.lastIndexOf("."); const b = i > 0 ? name.slice(0, i) : name, x = i > 0 ? name.slice(i) : ""; for (let n = 1; ; n++) { t = join(dir, `${b} (copy${n > 1 ? " " + n : ""})${x}`); if (!(await fs.exists(t))) return t; } }
 async function copyRec(src, dst) { const st = await lstat(src); if (st.isDirectory) { await fs.mkdir(dst, { recursive: true }); for (const e of await fs.readdir(src)) await copyRec(join(src, e.name), join(dst, e.name)); } else await fs.copyFile(src, dst); }
-function doCopy(P, mode) { const s = selected(P); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Вирізано: " : "Скопійовано: ") + s.length); }
+function doCopy(P, mode) { const s = selected(P); if (!s.length) return; S.clip = { mode, paths: s.map((e) => e.path) }; paintCut(); toast((mode === "cut" ? "Cut: " : "Copied: ") + s.length); }
 async function transfer(mode, paths, dst) {
   if (demoGuard() || !paths.length) return; const names = []; let n = 0;
   for (const p of paths) {
     try {
       const name = baseOf(p); if (mode === "move" && parentOf(p) === dst) continue;
-      if (norm(dst) === norm(p) || norm(dst).startsWith(norm(p) + "/")) { toast("Не можна покласти папку саму в себе: " + name, true); continue; }
+      if (norm(dst) === norm(p) || norm(dst).startsWith(norm(p) + "/")) { toast("Cannot put a folder inside itself: " + name, true); continue; }
       const target = await uniqueIn(dst, name);
       if (mode === "copy") await copyRec(p, target);
       else { try { await fs.rename(p, target); } catch (e) { if (!/EXDEV/.test(String(e.message))) throw e; await copyRec(p, target); await shell.trashItem(p); } }
       names.push(target); n++;
-    } catch (e) { toast(`«${baseOf(p)}»: ${errMsg(e)}`, true); }
+    } catch (e) { toast(`“${baseOf(p)}”: ${errMsg(e)}`, true); }
   }
   DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q.cwd === dst ? names : [...Q.sel].filter((x) => mode !== "move" || !paths.includes(x)));
-  if (n) toast((mode === "copy" ? "Скопійовано: " : "Переміщено: ") + n);
+  if (n) toast((mode === "copy" ? "Copied: " : "Moved: ") + n);
 }
 async function doPaste(P) { if (!S.clip) return; const c = S.clip; if (c.mode === "cut") S.clip = null; await transfer(c.mode === "cut" ? "move" : "copy", c.paths, P.cwd); paintCut(); }
-function toOther(P, mode) { const O = otherPane(P); if (!O) return toast("Увімкніть дві панелі", true); const s = selected(P); if (!s.length) return toast("Спочатку виберіть файли", true); transfer(mode, s.map((e) => e.path), O.cwd); }
+function toOther(P, mode) { const O = otherPane(P); if (!O) return toast("Turn on dual pane", true); const s = selected(P); if (!s.length) return toast("Select files first", true); transfer(mode, s.map((e) => e.path), O.cwd); }
 async function doRename(P) {
   const s = selected(P); if (s.length !== 1 || demoGuard()) return; const e = s[0];
-  const nn = await ask({ title: "Перейменувати", input: e.name, ok: "Перейменувати" }); if (!nn || nn === e.name) return;
-  if (/[\\/]/.test(nn)) return toast("Назва не може містити / або \\", true);
+  const nn = await ask({ title: "Rename", input: e.name, ok: "Rename" }); if (!nn || nn === e.name) return;
+  if (/[\\/]/.test(nn)) return toast("Name cannot contain / or \\", true);
   const target = join(parentOf(e.path), nn);
-  try { if (await fs.exists(target)) return toast("Файл із такою назвою вже є", true); await fs.rename(e.path, target); for (const Q of visiblePanes()) await reload(Q, Q === P ? [target] : undefined); } catch (x) { toast(errMsg(x), true); }
+  try { if (await fs.exists(target)) return toast("A file with that name already exists", true); await fs.rename(e.path, target); for (const Q of visiblePanes()) await reload(Q, Q === P ? [target] : undefined); } catch (x) { toast(errMsg(x), true); }
 }
 async function doNewDir(P) {
-  if (demoGuard()) return; const name = await ask({ title: "Нова папка", input: "Нова папка", ok: "Створити" }); if (!name) return;
-  if (/[\\/]/.test(name)) return toast("Назва не може містити / або \\", true);
-  const t = join(P.cwd, name); try { if (await fs.exists(t)) return toast("Така папка вже є", true); await fs.mkdir(t); for (const Q of visiblePanes()) await reload(Q, Q === P ? [t] : undefined); } catch (x) { toast(errMsg(x), true); }
+  if (demoGuard()) return; const name = await ask({ title: "New folder", input: "New folder", ok: "Create" }); if (!name) return;
+  if (/[\\/]/.test(name)) return toast("Name cannot contain / or \\", true);
+  const t = join(P.cwd, name); try { if (await fs.exists(t)) return toast("That folder already exists", true); await fs.mkdir(t); for (const Q of visiblePanes()) await reload(Q, Q === P ? [t] : undefined); } catch (x) { toast(errMsg(x), true); }
 }
 async function doTrash(P) {
   const s = selected(P); if (!s.length || demoGuard()) return;
-  const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… і ще ${s.length - 8}` : "");
-  const ok = await ask({ title: s.length === 1 ? "Перемістити в кошик?" : `Перемістити в кошик (${s.length})?`, text: list + "\n\nЇх можна буде відновити з кошика.", ok: "У кошик", danger: true }); if (!ok) return;
-  let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`«${e.name}»: ${errMsg(x)}`, true); } }
-  DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q); if (n) toast("У кошику: " + n);
+  const list = s.slice(0, 8).map((e) => "• " + e.name).join("\n") + (s.length > 8 ? `\n… and ${s.length - 8} more` : "");
+  const ok = await ask({ title: s.length === 1 ? "Move to Trash?" : `Move to Trash (${s.length})?`, text: list + "\n\nYou can restore them from the Trash.", ok: "Move to Trash", danger: true }); if (!ok) return;
+  let n = 0; for (const e of s) { try { await shell.trashItem(e.path); n++; } catch (x) { toast(`“${e.name}”: ${errMsg(x)}`, true); } }
+  DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q); if (n) toast("Moved to Trash: " + n);
 }
-const revealLabel = isWin ? "Показати у Провіднику" : osPlatform === "darwin" ? "Показати у Finder" : "Показати у папці";
+const revealLabel = isWin ? "Show in Explorer" : osPlatform === "darwin" ? "Show in Finder" : "Show in folder";
 async function revealInFolder(P, e) { P.mask = ""; P.q(".mask").value = ""; P.q(".clearMask").style.display = "none"; P.types.clear(); paintTypes(P); rebuildMask(P); await load(P, parentOf(e.path), { select: [e.path] }); }
 
-/* ---------- архівування та розрахунок розміру ---------- */
+/* ---------- archiving and size calculation ---------- */
 const ARC_EXT = new Set("zip tar gz tgz bz2 xz 7z rar".split(" "));
 function run(cmd, args, opts) {
   return new Promise((res, rej) => {
-    if (!desktop?.childProcess) return rej(new Error("ENOSYS: запуск програм недоступний"));
+    if (!desktop?.childProcess) return rej(new Error("ENOSYS: running programs is unavailable"));
     const c = desktop.childProcess.spawn(cmd, args, opts); let err = "", done = false;
     const fin = (ok, v) => { if (done) return; done = true; ok ? res(v) : rej(v); };
     c.stderr.on("data", (d) => { err += d; }); c.stdout.on("data", () => {});
-    c.on("error", (x) => fin(false, new Error(/ENOENT/.test(String(x?.message)) ? `Не знайдено програму «${cmd}»` : errMsg(x))));
-    c.on("close", (code) => (code === 0 ? fin(true) : fin(false, new Error(err.trim().split("\n").slice(-2).join(" ") || "код " + code))));
+    c.on("error", (x) => fin(false, new Error(/ENOENT/.test(String(x?.message)) ? `Program “${cmd}” not found` : errMsg(x))));
+    c.on("close", (code) => (code === 0 ? fin(true) : fin(false, new Error(err.trim().split("\n").slice(-2).join(" ") || "code " + code))));
   });
 }
 function updateActs(P) {
   const s = selected(P);
-  P.q(".aZip").disabled = !s.length; P.q(".aUnzip").disabled = !s.some((e) => !e.isDir && ARC_EXT.has(e.ext));
+  P.q(".aDel").disabled = !s.length; P.q(".aZip").disabled = !s.length; P.q(".aUnzip").disabled = !s.some((e) => !e.isDir && ARC_EXT.has(e.ext));
   P.q(".aCalc").disabled = !(s.some((e) => e.isDir) || (!s.length && P.V.some((e) => e.isDir)));
 }
 const busyOn = (P, msg) => { P.busy = true; P.q(".stScan").textContent = msg; };
 const busyOff = (P) => { P.busy = false; status(P); };
 async function doArchive(P) {
   const s = selected(P); if (!s.length || demoGuard() || P.busy) return;
-  const base = s.length === 1 ? s[0].name : "Архів"; const out = await uniqueIn(P.cwd, base + ".zip"); const outName = baseOf(out); const names = s.map((e) => e.rel);
-  busyOn(P, "Архівування…");
+  const base = s.length === 1 ? s[0].name : "Archive"; const out = await uniqueIn(P.cwd, base + ".zip"); const outName = baseOf(out); const names = s.map((e) => e.rel);
+  busyOn(P, "Archiving…");
   try {
     if (isWin) await run("tar", ["-a", "-c", "-f", outName, ...names], { cwd: P.cwd }); else await run("zip", ["-r", "-q", outName, "--", ...names], { cwd: P.cwd });
-    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? [out] : undefined); toast("Створено архів: " + outName);
-  } catch (x) { toast("Не вдалося заархівувати: " + errMsg(x), true); } finally { busyOff(P); }
+    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? [out] : undefined); toast("Archive created: " + outName);
+  } catch (x) { toast("Could not archive: " + errMsg(x), true); } finally { busyOff(P); }
 }
 async function doUnarchive(P) {
   const s = selected(P).filter((e) => !e.isDir && ARC_EXT.has(e.ext)); if (!s.length || demoGuard() || P.busy) return; const made = [];
-  busyOn(P, "Розпакування…");
+  busyOn(P, "Extracting…");
   try {
     for (const e of s) {
       const stem = e.name.replace(/\.(tar\.(gz|bz2|xz)|[^.]+)$/i, "") || e.name; const dest = await uniqueIn(parentOf(e.path), stem); await fs.mkdir(dest, { recursive: true });
@@ -679,8 +682,8 @@ async function doUnarchive(P) {
       else await run("tar", ["-xf", e.path, "-C", dest]);
       made.push(dest);
     }
-    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? made : undefined); toast("Розпаковано: " + made.length);
-  } catch (x) { toast("Не вдалося розпакувати: " + errMsg(x), true); } finally { busyOff(P); }
+    DIRSIZE.clear(); for (const Q of visiblePanes()) await reload(Q, Q === P ? made : undefined); toast("Extracted: " + made.length);
+  } catch (x) { toast("Could not extract: " + errMsg(x), true); } finally { busyOff(P); }
 }
 async function walkSize(root) {
   let total = 0; const stack = [root];
@@ -697,10 +700,10 @@ async function dirSize(path) {
 }
 async function doCalc(P) {
   if (P.busy) return; let t = selected(P).filter((e) => e.isDir); if (!t.length && !selected(P).length) t = P.V.filter((e) => e.isDir).slice(0, 300); if (!t.length) return;
-  busyOn(P, `Рахую розмір… 0/${t.length}`); let n = 0, sum = 0; let i = 0;
-  const worker = async () => { while (i < t.length) { const e = t[i++]; try { const b = await dirSize(e.path); e.size = b; e.calc = true; DIRSIZE.set(e.path, b); sum += b; } catch {} P.q(".stScan").textContent = `Рахую розмір… ${++n}/${t.length}`; render(P); } };
+  busyOn(P, `Calculating size… 0/${t.length}`); let n = 0, sum = 0; let i = 0;
+  const worker = async () => { while (i < t.length) { const e = t[i++]; try { const b = await dirSize(e.path); e.size = b; e.calc = true; DIRSIZE.set(e.path, b); sum += b; } catch {} P.q(".stScan").textContent = `Calculating size… ${++n}/${t.length}`; render(P); } };
   try { await Promise.all(Array.from({ length: Math.min(3, t.length) }, worker)); } finally { busyOff(P); }
-  toast(t.length === 1 ? `${t[0].name}: ${fmtSize(t[0].size)}` : `Папок: ${t.length} · разом ${fmtSize(sum)}`);
+  toast(t.length === 1 ? `${t[0].name}: ${fmtSize(t[0].size)}` : `Folders: ${t.length} · total ${fmtSize(sum)}`);
 }
 
 /* ---------- Quick Look ---------- */
@@ -715,8 +718,8 @@ function qlRevoke() { if (QL.url) { URL.revokeObjectURL(QL.url); QL.url = null; 
 function qlCard(e, note) {
   const d = document.createElement("div"); d.className = "card"; d.append(icon(e, ""));
   const b = document.createElement("b"); b.textContent = e.name; d.append(b);
-  const l = document.createElement("div"); l.textContent = note || "Попередній перегляд недоступний"; d.append(l);
-  const l2 = document.createElement("div"); l2.textContent = "Enter — відкрити у програмі"; l2.style.marginTop = "6px"; d.append(l2); return d;
+  const l = document.createElement("div"); l.textContent = note || "No preview available"; d.append(l);
+  const l2 = document.createElement("div"); l2.textContent = "Press Enter to open in the default app"; l2.style.marginTop = "6px"; d.append(l2); return d;
 }
 async function loadPdfJs() {
   if (window.pdfjsLib) return window.pdfjsLib;
@@ -725,37 +728,37 @@ async function loadPdfJs() {
 }
 async function qlShow(e) {
   const tok = ++QL.tok; QL.path = e.path; qlRevoke(); const body = $("#qlBody"); body.textContent = "";
-  $("#qlName").textContent = e.name; $("#qlMeta").textContent = [e.isDir ? "Папка" : (e.ext || "файл").toUpperCase(), e.stat && !e.isDir ? fmtSize(e.size) : "", e.stat ? fmtDate(e.mtime) : "", e.path].filter(Boolean).join(" · ");
+  $("#qlName").textContent = e.name; $("#qlMeta").textContent = [e.isDir ? "Folder" : (e.ext || "file").toUpperCase(), e.stat && !e.isDir ? fmtSize(e.size) : "", e.stat ? fmtDate(e.mtime) : "", e.path].filter(Boolean).join(" · ");
   const ic = icon(e); ic.style.width = ic.style.height = "26px"; $("#qlIcon").textContent = ""; $("#qlIcon").append(ic);
   const set = (node) => { if (tok === QL.tok) { body.textContent = ""; body.append(node); } };
-  const loading = document.createElement("div"); loading.className = "card"; loading.textContent = "Завантаження…"; body.append(loading);
+  const loading = document.createElement("div"); loading.className = "card"; loading.textContent = "Loading…"; body.append(loading);
   try {
-    if (e.isDir) { let n = "?"; try { n = (await fs.readdir(e.path)).length; } catch {} return set(qlCard(e, "Елементів усередині: " + n)); }
+    if (e.isDir) { let n = "?"; try { n = (await fs.readdir(e.path)).length; } catch {} return set(qlCard(e, "Items inside: " + n)); }
     const ext = e.ext; const size = e.stat ? e.size : (await fs.stat(e.path)).size;
     const blobOf = async (type, max) => { if (size > max) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) throw new Error("stale"); QL.url = URL.createObjectURL(new Blob([u8], { type })); return u8; };
-    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.className = "checker"; im.onerror = () => set(qlCard(e, "Не вдалося показати зображення")); return set(im); }
-    if (VID[ext]) { await blobOf(VID[ext], MAX.media); const v = document.createElement("video"); v.src = QL.url; v.controls = true; v.autoplay = true; v.onerror = () => set(qlCard(e, "Цей формат відео не підтримується в перегляді")); return set(v); }
-    if (AUD[ext]) { await blobOf(AUD[ext], MAX.media); const a = document.createElement("audio"); a.src = QL.url; a.controls = true; a.autoplay = true; a.onerror = () => set(qlCard(e, "Цей формат аудіо не підтримується в перегляді")); return set(a); }
+    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.className = "checker"; im.onerror = () => set(qlCard(e, "Could not display the image")); return set(im); }
+    if (VID[ext]) { await blobOf(VID[ext], MAX.media); const v = document.createElement("video"); v.src = QL.url; v.controls = true; v.autoplay = true; v.onerror = () => set(qlCard(e, "This video format is not supported in the preview")); return set(v); }
+    if (AUD[ext]) { await blobOf(AUD[ext], MAX.media); const a = document.createElement("audio"); a.src = QL.url; a.controls = true; a.autoplay = true; a.onerror = () => set(qlCard(e, "This audio format is not supported in the preview")); return set(a); }
     if (ext === "pdf") {
       if (size > MAX.pdf) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return;
       const lib = await loadPdfJs(); const doc = await Promise.race([lib.getDocument({ data: u8 }).promise, new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 20000))]);
       const wrap = document.createElement("div"); wrap.className = "pdf"; set(wrap);
       const pages = Math.min(doc.numPages, 12);
       for (let i = 1; i <= pages && tok === QL.tok; i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 1.4 }); const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; wrap.append(c); await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; }
-      if (doc.numPages > pages && tok === QL.tok) { const m = document.createElement("div"); m.className = "card"; m.textContent = `Показано ${pages} із ${doc.numPages} сторінок`; wrap.append(m); }
+      if (doc.numPages > pages && tok === QL.tok) { const m = document.createElement("div"); m.className = "card"; m.textContent = `Showing ${pages} of ${doc.numPages} pages`; wrap.append(m); }
       return;
     }
     let isText = TXT.has(ext);
     if (!isText && !EXT2CAT[ext] && size <= 512e3 && size > 0) { const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return; isText = !u8.subarray(0, 4096).includes(0); if (isText) return showText(u8); }
     if (isText) { if (size > MAX.text) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) return; return showText(u8); }
     set(qlCard(e));
-    function showText(u8) { const pre = document.createElement("pre"); let s = new TextDecoder("utf-8", { fatal: false }).decode(u8); if (s.length > 400000) s = s.slice(0, 400000) + "\n… (обрізано)"; pre.textContent = s; set(pre); }
+    function showText(u8) { const pre = document.createElement("pre"); let s = new TextDecoder("utf-8", { fatal: false }).decode(u8); if (s.length > 400000) s = s.slice(0, 400000) + "\n… (truncated)"; pre.textContent = s; set(pre); }
   } catch (x) {
     if (tok !== QL.tok || x.message === "stale") return;
-    set(qlCard(e, /EFBIG/.test(x.message) ? "Файл завеликий для швидкого перегляду" : x.message === "pdf.js" || x.message === "timeout" ? "Перегляд PDF тут недоступний" : "Не вдалося прочитати: " + errMsg(x)));
+    set(qlCard(e, /EFBIG/.test(x.message) ? "File is too large for Quick Look" : x.message === "pdf.js" || x.message === "timeout" ? "PDF preview is unavailable here" : "Could not read: " + errMsg(x)));
   }
 }
-function qlOpen() { const e = qlTarget(); if (!e) return toast("Виберіть файл і натисніть Пробіл"); QL.open = true; $("#ql").style.display = "grid"; qlShow(e); }
+function qlOpen() { const e = qlTarget(); if (!e) return toast("Select a file and press Space"); QL.open = true; $("#ql").style.display = "grid"; qlShow(e); }
 function qlClose() { QL.open = false; QL.tok++; qlRevoke(); $("#ql").style.display = "none"; $("#qlBody").textContent = ""; A?.list.focus(); }
 function qlMove(d) {
   const P = A; if (!P.V.length) return; let i = P.V.findIndex((e) => e.path === QL.path); i = Math.max(0, Math.min(P.V.length - 1, (i < 0 ? 0 : i) + d)); const e = P.V[i];
@@ -764,16 +767,16 @@ function qlMove(d) {
 $("#qlClose").onclick = qlClose; $("#qlOpen").onclick = () => { const e = qlTarget(); if (e) openEntry(A, e); }; $("#btnQL").onclick = () => (QL.open ? qlClose() : qlOpen());
 $("#ql").addEventListener("mousedown", (ev) => { if (ev.target.id === "ql") qlClose(); });
 
-/* ---------- події панелі ---------- */
+/* ---------- pane events ---------- */
 function paintTypes(P) { P.el.querySelectorAll(".types button").forEach((b) => b.classList.toggle("on", P.types.has(b.dataset.t))); }
 function wirePane(P) {
   const q = P.q, list = P.list;
   q(".back").onclick = () => goBack(P); q(".fwd").onclick = () => goFwd(P); q(".up").onclick = () => goUp(P);
   P.io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { const r = en.target; P.io.unobserve(r); thumbFor(r._e).then((u) => { if (u && r.isConnected) setThumb(r._th, u); }); } }, { root: list, rootMargin: "200px" });
-  q(".aZip").onclick = () => doArchive(P); q(".aUnzip").onclick = () => doUnarchive(P); q(".aCalc").onclick = () => doCalc(P);
+  q(".aNew").onclick = () => doNewDir(P); q(".aDel").onclick = () => doTrash(P); q(".aZip").onclick = () => doArchive(P); q(".aUnzip").onclick = () => doUnarchive(P); q(".aCalc").onclick = () => doCalc(P);
   q(".viewBtn").onclick = () => { P.mode = P.mode === "grid" ? "list" : "grid"; savePane(P); render(P); };
   q(".zoom").oninput = () => { P.tile = +q(".zoom").value; list.style.setProperty("--tile", P.tile + "px"); }; q(".zoom").onchange = () => savePane(P);
-  q(".refresh").onclick = () => { DIRSIZE.clear(); for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; q(".newDir").onclick = () => doNewDir(P);
+  q(".refresh").onclick = () => { DIRSIZE.clear(); for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; 
   q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => ok !== false && list.focus()); } if (e.key === "Escape") { q(".path").value = P.cwd; list.focus(); } };
   P.el.addEventListener("mousedown", () => { if (A !== P) setActive(P); }, true);
   P.el.querySelectorAll(".head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; P.sort = { key: k, dir: P.sort.key === k ? -P.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; savePane(P); render(P); }));
@@ -784,7 +787,7 @@ function wirePane(P) {
   q(".fbtn").onclick = () => { P.fopen = !P.fopen; savePane(P); filterBadge(P); };
   q(".helpBtn").onclick = () => { const h = q(".help"); h.style.display = h.style.display === "block" ? "none" : "block"; };
   const box = q(".types");
-  for (const [k, label] of [["folders", "Папки"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { P.types.has(k) ? P.types.delete(k) : P.types.add(k); paintTypes(P); refilter(P); }; box.append(b); }
+  for (const [k, label] of [["folders", "Folders"], ...Object.entries(CATS).map(([k, v]) => [k, v.label])]) { const b = document.createElement("button"); b.className = "chip"; b.textContent = label; b.dataset.t = k; b.onclick = () => { P.types.has(k) ? P.types.delete(k) : P.types.add(k); paintTypes(P); refilter(P); }; box.append(b); }
   const checkSize = () => { for (const s of [".smin", ".smax"]) q(s).classList.toggle("bad", isNaN(parseSize(q(s).value))); P.smin = q(".smin").value; P.smax = q(".smax").value; };
   for (const s of [".smin", ".smax"]) q(s).oninput = () => { checkSize(); clearTimeout(P.tm); P.tm = setTimeout(() => refilter(P), 250); };
   q(".date").onchange = () => { P.date = q(".date").value; refilter(P); };
@@ -804,20 +807,20 @@ function wirePane(P) {
     ev.preventDefault(); if (!desktop?.Menu) return;
     const row = ev.target.closest(".row"); if (row) { const e = P.V[+row.dataset.i]; if (!P.sel.has(e.path)) { P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); } }
     const s = selected(P), one = s.length === 1 ? s[0] : null, items = [];
-    if (one) items.push({ label: one.isDir ? "Відкрити папку" : "Відкрити", click: () => openEntry(P, one) }, { label: "Швидкий перегляд", click: qlOpen }, { label: revealLabel, click: () => (P.rec && one.rel.includes("/") ? revealInFolder(P, one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
-    if (s.length && split) items.push({ label: "Копіювати в іншу панель", click: () => toOther(P, "copy") }, { label: "Перемістити в іншу панель", click: () => toOther(P, "move") }, { type: "separator" });
-    if (s.length) items.push({ label: "Копіювати", click: () => doCopy(P, "copy") }, { label: "Вирізати", click: () => doCopy(P, "cut") });
-    if (s.length) items.push({ label: "Архівувати", click: () => doArchive(P) });
-    if (s.some((e) => !e.isDir && ARC_EXT.has(e.ext))) items.push({ label: "Розпакувати", click: () => doUnarchive(P) });
-    if (s.some((e) => e.isDir)) items.push({ label: "Розрахувати розмір", click: () => doCalc(P) });
-    items.push({ label: "Вставити", enabled: !!S.clip, click: () => doPaste(P) });
-    if (one) items.push({ type: "separator" }, { label: "Перейменувати", click: () => doRename(P) }, { label: "Копіювати шлях", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Шлях скопійовано"), () => toast(one.path)) });
-    if (s.length) items.push({ type: "separator" }, { label: "У кошик", click: () => doTrash(P) });
-    items.push({ type: "separator" }, { label: "Нова папка", click: () => doNewDir(P) });
+    if (one) items.push({ label: one.isDir ? "Open folder" : "Open", click: () => openEntry(P, one) }, { label: "Quick Look", click: qlOpen }, { label: revealLabel, click: () => (P.rec && one.rel.includes("/") ? revealInFolder(P, one) : shell.showItemInFolder(one.path).catch(() => {})) }, { type: "separator" });
+    if (s.length && split) items.push({ label: "Copy to other pane", click: () => toOther(P, "copy") }, { label: "Move to other pane", click: () => toOther(P, "move") }, { type: "separator" });
+    if (s.length) items.push({ label: "Copy", click: () => doCopy(P, "copy") }, { label: "Cut", click: () => doCopy(P, "cut") });
+    if (s.length) items.push({ label: "Archive", click: () => doArchive(P) });
+    if (s.some((e) => !e.isDir && ARC_EXT.has(e.ext))) items.push({ label: "Extract", click: () => doUnarchive(P) });
+    if (s.some((e) => e.isDir)) items.push({ label: "Calculate size", click: () => doCalc(P) });
+    items.push({ label: "Paste", enabled: !!S.clip, click: () => doPaste(P) });
+    if (one) items.push({ type: "separator" }, { label: "Rename", click: () => doRename(P) }, { label: "Copy path", click: () => navigator.clipboard?.writeText(one.path).then(() => toast("Path copied"), () => toast(one.path)) });
+    if (s.length) items.push({ type: "separator" }, { label: "Move to Trash", click: () => doTrash(P) });
+    items.push({ type: "separator" }, { label: "New folder", click: () => doNewDir(P) });
     desktop.Menu.popup(items).catch(() => {});
   });
 
-  /* перетягування між панелями та в папки */
+  /* drag and drop between panes and into folders */
   list.addEventListener("dragstart", (ev) => {
     const row = ev.target.closest(".row"); if (!row) return; const e = P.V[+row.dataset.i];
     if (!P.sel.has(e.path)) { P.sel = new Set([e.path]); P.last = +row.dataset.i; paintSel(P); }
@@ -839,7 +842,7 @@ function wirePane(P) {
   rebuildMask(P); filterBadge(P);
 }
 
-/* ---------- глобальні кнопки та клавіатура ---------- */
+/* ---------- global buttons and keyboard ---------- */
 async function setSplit(on) {
   split = on; panes[1].el.style.display = on ? "" : "none"; try { localStorage.setItem("fm-split", on ? "1" : "0"); } catch {}
   if (on) { for (const P of panes) { P.fopen = false; filterBadge(P); } if (!panes[1].cwd) { const d = panes[1].savedCwd && (await fs.exists(panes[1].savedCwd).catch(() => false)) ? panes[1].savedCwd : join(HOME, "Downloads"); await load(panes[1], (await fs.exists(d).catch(() => false)) ? d : HOME); } }
@@ -886,7 +889,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/* ---------- іконка застосунку ---------- */
+/* ---------- app icon ---------- */
 function drawIcon() {
   const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
   const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, "#3b82f6"); bg.addColorStop(1, "#1e3a8a");
@@ -897,7 +900,7 @@ function drawIcon() {
   return c.toDataURL("image/png");
 }
 
-/* ---------- запуск ---------- */
+/* ---------- startup ---------- */
 function showWelcome(text, btn, fn) { $("#wText").textContent = text; $("#wBtn").textContent = btn; $("#wBtn").onclick = fn; $("#welcome").style.display = "grid"; }
 async function start() {
   $("#welcome").style.display = "none";
@@ -912,13 +915,13 @@ async function start() {
 async function boot() {
   if (DEMO) {
     $("#demo").style.display = "flex"; const st = await desktop?.install?.state().catch(() => "unavailable");
-    if (st === "available" || st === "installed") { const b = $("#installBtn"); b.style.display = ""; b.textContent = st === "installed" ? "Відкрити застосунок" : "Встановити як застосунок"; b.onclick = () => desktop.install[st === "installed" ? "open" : "request"]?.().catch(() => {}); }
+    if (st === "available" || st === "installed") { const b = $("#installBtn"); b.style.display = ""; b.textContent = st === "installed" ? "Open app" : "Install as app"; b.onclick = () => desktop.install[st === "installed" ? "open" : "request"]?.().catch(() => {}); }
     return start();
   }
   const perm = await desktop.permissions.state("full-access").catch(() => "unavailable");
   if (perm === "granted") return start();
-  if (perm === "prompt") return showWelcome("Щоб показувати й змінювати ваші файли, застосунку потрібен повний доступ до файлової системи. Видалення завжди йде в кошик і потребує підтвердження.", "Надати доступ", async () => { const r = await desktop.permissions.request(["full-access"]).catch(() => ({})); if (r["full-access"] === "granted") start(); else boot(); });
-  showWelcome(perm === "denied" ? "Доступ до файлів заборонено. Його можна ввімкнути в дозволах застосунку." : "Доступ до файлів зараз недоступний (можливо, застосунок ще встановлюється або вибрано іншу організацію).", perm === "denied" ? "Відкрити дозволи" : "Спробувати ще раз", async () => { if (perm === "denied") await desktop.permissions.manage().catch(() => {}); boot(); });
+  if (perm === "prompt") return showWelcome("To show and modify your files, this app needs full access to the file system. Deleting always goes to the Trash and asks for confirmation.", "Grant access", async () => { const r = await desktop.permissions.request(["full-access"]).catch(() => ({})); if (r["full-access"] === "granted") start(); else boot(); });
+  showWelcome(perm === "denied" ? "File access was denied. You can enable it in the app permissions." : "File access is unavailable right now (the app may still be installing, or a different organization is selected).", perm === "denied" ? "Open permissions" : "Try again", async () => { if (perm === "denied") await desktop.permissions.manage().catch(() => {}); boot(); });
 }
 boot();
 </script>
