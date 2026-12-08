@@ -50,7 +50,15 @@ kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)
 .pane + .pane{border-left:1px solid var(--line)}
 .pane.active{border-top-color:var(--accent)}
 .nav,.bar2{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
-.nav .path{flex:1;min-width:60px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.pathbar{flex:1;min-width:60px;height:28px;position:relative}
+.pathbar .path{display:none;width:100%;height:28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.crumbs{display:flex;align-items:center;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:text;font-size:12.5px}
+.crumbs::-webkit-scrollbar{display:none}
+.crumb{border:none;background:none;padding:2px 6px;border-radius:5px;cursor:pointer;white-space:nowrap;flex:none;color:var(--text)}
+.crumb:hover{background:var(--panel2)}
+.crumb.cur{font-weight:600}
+.crumb.drop{outline:2px solid var(--accent);background:var(--accent-bg)}
+.crumbs .cs{color:var(--muted);flex:none;font-size:11px;padding:0 1px}
 .maskWrap{position:relative;flex:1;min-width:0}
 .mask{width:100%;padding-left:28px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .maskWrap svg{position:absolute;left:8px;top:8px;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2;pointer-events:none}
@@ -168,7 +176,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
       <button class="icon up" title="Up (Backspace)">↑</button>
       <button class="icon refresh" title="Refresh (Ctrl/Cmd+R)">⟳</button>
       <button class="icon viewBtn" title="View: list / icons (Ctrl/Cmd+1, 2)">▦</button>
-      <input class="path" spellcheck="false" title="Path (Ctrl/Cmd+L)">
+      <div class="pathbar"><div class="crumbs" title="Click a folder to go there · click empty space or press Ctrl/Cmd+L to type a path"></div><input class="path" spellcheck="false"></div>
     </div>
     <div class="acts">
       <button class="aNew" title="Create a new folder here">New folder</button>
@@ -538,7 +546,7 @@ async function load(P, path, opts = {}) {
   if (tok !== P.loadTok) return;
   if (opts.push !== false && path !== P.cwd) { P.hist = P.hist.slice(0, P.hi + 1); P.hist.push(path); P.hi = P.hist.length - 1; }
   P.cwd = path; P.entries = list.map((d) => { const e = mkEntry(path, join(path, d.name), d); if (e.isDir && DIRSIZE.has(e.path)) { e.calc = true; e.size = DIRSIZE.get(e.path); } return e; }); P.sel = new Set(opts.select || []); P.last = -1; P.truncated = false; P.scanInfo = "";
-  P.q(".path").value = path; savePane(P); P.list.scrollTop = 0; navButtons(P); if (P === A) sidebarMark(); render(P);
+  P.q(".path").value = path; renderCrumbs(P); savePane(P); P.list.scrollTop = 0; navButtons(P); if (P === A) sidebarMark(); render(P);
   if (needScan(P)) { startScan(P); return; }
   await statBatch(P, P.entries, tok, () => P.loadTok); if (tok === P.loadTok) render(P);
 }
@@ -567,6 +575,29 @@ async function startScan(P) {
   if (P.scanTok === tok) { P.scanning = false; render(P); }
 }
 function refilter(P) { rebuildMask(P); filterBadge(P); if (needScan(P)) startScan(P); else if (P.scanning || (P.rec && P.entries.some((e) => e.rel.includes("/")))) { P.scanTok++; P.scanning = false; reload(P); } else render(P); }
+
+/* ---------- path bar (breadcrumbs) ---------- */
+function crumbList(cwd) {
+  const parts = norm(cwd).split("/").filter(Boolean); const out = [];
+  if (parts.length && /^[A-Za-z]:$/.test(parts[0])) { let acc = parts[0]; out.push([parts[0], parts[0] + "/"]); for (const x of parts.slice(1)) { acc += "/" + x; out.push([x, acc]); } }
+  else { out.push(["/", "/"]); let acc = ""; for (const x of parts) { acc += "/" + x; out.push([x, acc]); } }
+  return out;
+}
+function renderCrumbs(P) {
+  const box = P.q(".crumbs"); box.textContent = ""; const list = crumbList(P.cwd);
+  list.forEach(([label, path], i) => {
+    if (i > 0 && !(i === 1 && list[0][0] === "/")) { const sp = document.createElement("span"); sp.className = "cs"; sp.textContent = "›"; box.append(sp); }
+    const b = document.createElement("button"); b.className = "crumb" + (i === list.length - 1 ? " cur" : ""); b.textContent = label; b.title = path; b.dataset.path = path;
+    b.onclick = (ev) => { ev.stopPropagation(); if (path !== P.cwd) load(P, path); else P.list.focus(); };
+    b.addEventListener("dragover", (ev) => { if (!S.drag) return; ev.preventDefault(); ev.dataTransfer.dropEffect = ev.altKey || ev.ctrlKey ? "copy" : "move"; b.classList.add("drop"); });
+    b.addEventListener("dragleave", () => b.classList.remove("drop"));
+    b.addEventListener("drop", (ev) => { if (!S.drag) return; ev.preventDefault(); b.classList.remove("drop"); const paths = S.drag.paths, mode = ev.altKey || ev.ctrlKey ? "copy" : "move"; S.drag = null; if (mode === "move" && paths.every((x) => parentOf(x) === path)) return; transfer(mode, paths, path); });
+    box.append(b);
+  });
+  box.scrollLeft = box.scrollWidth;
+}
+function enterPathEdit(P) { const c = P.q(".crumbs"), i = P.q(".path"); c.style.display = "none"; i.style.display = "block"; i.value = P.cwd; i.focus(); i.select(); }
+function exitPathEdit(P) { const c = P.q(".crumbs"), i = P.q(".path"); if (i.style.display !== "block") return; i.style.display = "none"; c.style.display = ""; c.scrollLeft = c.scrollWidth; }
 
 /* ---------- navigation ---------- */
 function navButtons(P) { P.q(".back").disabled = P.hi <= 0; P.q(".fwd").disabled = P.hi >= P.hist.length - 1; P.q(".up").disabled = parentOf(P.cwd) === P.cwd; }
@@ -777,7 +808,9 @@ function wirePane(P) {
   q(".viewBtn").onclick = () => { P.mode = P.mode === "grid" ? "list" : "grid"; savePane(P); render(P); };
   q(".zoom").oninput = () => { P.tile = +q(".zoom").value; list.style.setProperty("--tile", P.tile + "px"); }; q(".zoom").onchange = () => savePane(P);
   q(".refresh").onclick = () => { DIRSIZE.clear(); for (const e of P.entries) { const u = THUMBS.get(e.path); if (u) { URL.revokeObjectURL(u); THUMBS.delete(e.path); } } reload(P); }; 
-  q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => ok !== false && list.focus()); } if (e.key === "Escape") { q(".path").value = P.cwd; list.focus(); } };
+  q(".path").onkeydown = (e) => { if (e.key === "Enter") { let p = q(".path").value.trim(); if (p.startsWith("~")) p = HOME + p.slice(1); load(P, p).then((ok) => { if (ok !== false) { exitPathEdit(P); list.focus(); } }); } if (e.key === "Escape") { exitPathEdit(P); list.focus(); } };
+  q(".path").addEventListener("blur", () => exitPathEdit(P));
+  q(".crumbs").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) enterPathEdit(P); });
   P.el.addEventListener("mousedown", () => { if (A !== P) setActive(P); }, true);
   P.el.querySelectorAll(".head div").forEach((h) => (h.onclick = () => { const k = h.dataset.k; P.sort = { key: k, dir: P.sort.key === k ? -P.sort.dir : k === "mtime" || k === "size" ? -1 : 1 }; savePane(P); render(P); }));
   const onMask = () => { P.mask = q(".mask").value; q(".clearMask").style.display = P.mask ? "block" : "none"; rebuildMask(P); clearTimeout(P.tm); P.tm = setTimeout(() => refilter(P), P.rec ? 320 : 100); };
@@ -861,7 +894,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (mod && kl === "f") { e.preventDefault(); A.q(".mask").focus(); A.q(".mask").select(); return; }
-  if (mod && kl === "l") { e.preventDefault(); A.q(".path").focus(); A.q(".path").select(); return; }
+  if (mod && kl === "l") { e.preventDefault(); enterPathEdit(A); return; }
   if (mod && kl === "d") { e.preventDefault(); setSplit(!split); return; }
   if (k === "Escape" && document.activeElement === A.q(".mask")) { A.q(".clearMask").click(); A.list.focus(); return; }
   if (e.altKey && k === "ArrowLeft") { e.preventDefault(); return goBack(A); }
