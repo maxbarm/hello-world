@@ -134,13 +134,17 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 
 /* Quick Look */
 #ql{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:70;backdrop-filter:blur(4px)}
-#qlBox{width:min(92vw,1000px);height:min(86vh,760px);background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.55);overflow:hidden}
+#qlBox{position:relative;width:min(92vw,1000px);height:min(86vh,760px);background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.55);overflow:hidden}
 #qlHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 #qlHead .tt{flex:1;min-width:0}
 #qlName{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qlMeta{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qlBody{flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden;background:var(--bg)}
 #qlBody img,#qlBody video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#qlBody img{object-fit:scale-down;transform-origin:50% 50%;-webkit-user-select:none;user-select:none}
+#qlBody img.px{image-rendering:pixelated}
+#qlZoom{position:absolute;right:14px;bottom:48px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:3px 9px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:2}
+#qlZoom.show{opacity:1}
 #qlBody audio{width:min(480px,86%)}
 #qlBody pre{position:absolute;inset:0;margin:0;padding:16px 18px;overflow:auto;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre;-webkit-user-select:text;user-select:text}
 #qlBody .pdf{position:absolute;inset:0;overflow:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
@@ -148,7 +152,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 #qlBody .card{text-align:center;color:var(--muted);padding:30px}
 #qlBody .card svg{width:84px;height:84px;margin-bottom:10px}
 #qlBody .card b{display:block;color:var(--text);font-size:15px;margin-bottom:4px;word-break:break-all}
-#qlFoot{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;gap:14px;justify-content:center}
+#qlFoot{padding:6px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center}
 </style>
 </head>
 <body>
@@ -239,8 +243,8 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 <div id="ql">
   <div id="qlBox">
     <div id="qlHead"><span id="qlIcon"></span><div class="tt"><div id="qlName"></div><div id="qlMeta"></div></div><button id="qlOpen">Open in app</button><button class="icon" id="qlClose" title="Close (Esc)">✕</button></div>
-    <div id="qlBody"></div>
-    <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> previous / next</span><span><kbd>Space</kbd> / <kbd>Esc</kbd> close</span><span><kbd>Enter</kbd> open in app</span></div>
+    <div id="qlBody"></div><div id="qlZoom"></div>
+    <div id="qlFoot"><span><kbd>←</kbd> <kbd>→</kbd> previous / next</span><span><kbd>Space</kbd> / <kbd>Esc</kbd> close</span><span><kbd>Enter</kbd> open in app</span><span>Images: <kbd>Scroll</kbd> zoom · <kbd>Alt</kbd>+drag pan · double-click or <kbd>0</kbd> fit · <kbd>1</kbd> 100%</span></div>
   </div>
 </div>
 <div id="fatal" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#3a1518;color:#ffd7d7;border:1px solid #ff6b6b;border-radius:8px;padding:10px 14px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:text;user-select:text;white-space:pre-wrap"></div>
@@ -738,7 +742,28 @@ async function doCalc(P) {
 }
 
 /* ---------- Quick Look ---------- */
-const QL = { open: false, tok: 0, url: null, path: null };
+const QL = { open: false, tok: 0, url: null, path: null, img: null };
+const QZ = { s: 1, tx: 0, ty: 0 }; let qzPan = null, qzTimer = null;
+const qzBox = () => $("#qlBody").getBoundingClientRect();
+const qzFit = () => { const im = QL.img, b = qzBox(); return im && im.naturalWidth ? Math.min(1, b.width / im.naturalWidth, b.height / im.naturalHeight) : 1; };
+function qzApply(flash) {
+  const im = QL.img; if (!im) return; const b = qzBox(), mx = (b.width * QZ.s) / 2, my = (b.height * QZ.s) / 2;
+  QZ.tx = Math.max(-mx, Math.min(mx, QZ.tx)); QZ.ty = Math.max(-my, Math.min(my, QZ.ty)); if (QZ.s === 1) { QZ.tx = 0; QZ.ty = 0; }
+  im.style.transform = QZ.s === 1 ? "" : `translate(${QZ.tx}px, ${QZ.ty}px) scale(${QZ.s})`; const pct = qzFit() * QZ.s; im.classList.toggle("px", pct >= 4);
+  if (flash) { const z = $("#qlZoom"); z.textContent = Math.round(pct * 100) + "%"; z.classList.add("show"); clearTimeout(qzTimer); qzTimer = setTimeout(() => z.classList.remove("show"), 900); }
+}
+function qzZoomAt(cx, cy, ns) {   // cx, cy are relative to the center of the preview area
+  const fit = qzFit(); ns = Math.max(1, Math.min(ns, 32 / fit)); const k = ns / QZ.s; QZ.tx = cx - (cx - QZ.tx) * k; QZ.ty = cy - (cy - QZ.ty) * k; QZ.s = ns; qzApply(true);
+}
+const qzReset = () => { QZ.s = 1; QZ.tx = QZ.ty = 0; qzApply(true); };
+{ const body = $("#qlBody");
+  body.addEventListener("wheel", (ev) => { if (!QL.open || !QL.img) return; ev.preventDefault(); const b = qzBox(); const f = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)); qzZoomAt(ev.clientX - b.left - b.width / 2, ev.clientY - b.top - b.height / 2, QZ.s * f); }, { passive: false });
+  body.addEventListener("mousedown", (ev) => { if (!QL.img || ev.button !== 0 || !ev.altKey) return; ev.preventDefault(); qzPan = { x: ev.clientX, y: ev.clientY, tx: QZ.tx, ty: QZ.ty }; body.style.cursor = "grabbing"; });
+  body.addEventListener("mousemove", (ev) => { if (!qzPan) body.style.cursor = QL.img && ev.altKey ? "grab" : ""; });
+  body.addEventListener("dblclick", () => { if (QL.img) qzReset(); });
+  window.addEventListener("mousemove", (ev) => { if (!qzPan) return; QZ.tx = qzPan.tx + ev.clientX - qzPan.x; QZ.ty = qzPan.ty + ev.clientY - qzPan.y; qzApply(); });
+  window.addEventListener("mouseup", () => { if (qzPan) { qzPan = null; body.style.cursor = ""; } });
+  window.addEventListener("resize", () => { if (QL.open) qzApply(); }); }
 const IMG = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", ico: "image/x-icon", avif: "image/avif" };
 const VID = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/mp4", ogv: "video/ogg" };
 const AUD = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", flac: "audio/flac" };
@@ -758,7 +783,7 @@ async function loadPdfJs() {
   window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; return window.pdfjsLib;
 }
 async function qlShow(e) {
-  const tok = ++QL.tok; QL.path = e.path; qlRevoke(); const body = $("#qlBody"); body.textContent = "";
+  const tok = ++QL.tok; QL.path = e.path; qlRevoke(); QL.img = null; QZ.s = 1; QZ.tx = QZ.ty = 0; const body = $("#qlBody"); body.textContent = "";
   $("#qlName").textContent = e.name; $("#qlMeta").textContent = [e.isDir ? "Folder" : (e.ext || "file").toUpperCase(), e.stat && !e.isDir ? fmtSize(e.size) : "", e.stat ? fmtDate(e.mtime) : "", e.path].filter(Boolean).join(" · ");
   const ic = icon(e); ic.style.width = ic.style.height = "26px"; $("#qlIcon").textContent = ""; $("#qlIcon").append(ic);
   const set = (node) => { if (tok === QL.tok) { body.textContent = ""; body.append(node); } };
@@ -767,7 +792,7 @@ async function qlShow(e) {
     if (e.isDir) { let n = "?"; try { n = (await fs.readdir(e.path)).length; } catch {} return set(qlCard(e, "Items inside: " + n)); }
     const ext = e.ext; const size = e.stat ? e.size : (await fs.stat(e.path)).size;
     const blobOf = async (type, max) => { if (size > max) throw new Error("EFBIG"); const u8 = await fs.readFile(e.path); if (tok !== QL.tok) throw new Error("stale"); QL.url = URL.createObjectURL(new Blob([u8], { type })); return u8; };
-    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.onerror = () => set(qlCard(e, "Could not display the image")); return set(im); }
+    if (IMG[ext]) { await blobOf(IMG[ext], MAX.img); const im = document.createElement("img"); im.src = QL.url; im.draggable = false; im.onload = () => { if (tok === QL.tok) { QL.img = im; qzApply(); } }; im.onerror = () => set(qlCard(e, "Could not display the image")); return set(im); }
     if (VID[ext]) { await blobOf(VID[ext], MAX.media); const v = document.createElement("video"); v.src = QL.url; v.controls = true; v.autoplay = true; v.onerror = () => set(qlCard(e, "This video format is not supported in the preview")); return set(v); }
     if (AUD[ext]) { await blobOf(AUD[ext], MAX.media); const a = document.createElement("audio"); a.src = QL.url; a.controls = true; a.autoplay = true; a.onerror = () => set(qlCard(e, "This audio format is not supported in the preview")); return set(a); }
     if (ext === "pdf") {
@@ -790,7 +815,7 @@ async function qlShow(e) {
   }
 }
 function qlOpen() { const e = qlTarget(); if (!e) return toast("Select a file and press Space"); QL.open = true; $("#ql").style.display = "grid"; qlShow(e); }
-function qlClose() { QL.open = false; QL.tok++; qlRevoke(); $("#ql").style.display = "none"; $("#qlBody").textContent = ""; A?.list.focus(); }
+function qlClose() { QL.open = false; QL.img = null; qzPan = null; QL.tok++; qlRevoke(); $("#ql").style.display = "none"; $("#qlBody").textContent = ""; A?.list.focus(); }
 function qlMove(d) {
   const P = A; if (!P.V.length) return; let i = P.V.findIndex((e) => e.path === QL.path); i = Math.max(0, Math.min(P.V.length - 1, (i < 0 ? 0 : i) + d)); const e = P.V[i];
   P.sel = new Set([e.path]); P.last = i; paintSel(P); P.rowEls[i]?.scrollIntoView({ block: "nearest" }); qlShow(e);
@@ -889,7 +914,10 @@ document.addEventListener("keydown", (e) => {
   if (!A) return; const k = e.key, kl = k.toLowerCase(), mod = e.metaKey || e.ctrlKey, inField = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
   if ($("#dlgBack").style.display === "grid") return;
   if (QL.open) {
-    if (k === "Escape" || k === " ") { e.preventDefault(); qlClose(); } else if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); qlMove(1); } else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); qlMove(-1); }
+    if (QL.img && (k === "+" || k === "=" || k === "-" || k === "_")) { e.preventDefault(); qzZoomAt(0, 0, QZ.s * (k === "-" || k === "_" ? 1 / 1.25 : 1.25)); }
+    else if (QL.img && k === "0") { e.preventDefault(); qzReset(); }
+    else if (QL.img && k === "1") { e.preventDefault(); qzZoomAt(0, 0, 1 / qzFit()); }
+    else if (k === "Escape" || k === " ") { e.preventDefault(); qlClose(); } else if (k === "ArrowRight" || k === "ArrowDown") { e.preventDefault(); qlMove(1); } else if (k === "ArrowLeft" || k === "ArrowUp") { e.preventDefault(); qlMove(-1); }
     else if (k === "Enter") { e.preventDefault(); $("#qlOpen").click(); }
     return;
   }
