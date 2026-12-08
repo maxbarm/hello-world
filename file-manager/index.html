@@ -38,7 +38,7 @@ kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)
 #demo{display:none;padding:6px 12px;background:rgba(240,185,90,.15);border-bottom:1px solid var(--folder);font-size:12px;align-items:center;gap:10px}
 
 #main{flex:1;display:flex;min-height:0}
-#side{width:168px;border-right:1px solid var(--line);background:var(--panel);padding:10px 6px;overflow:auto;flex:none}
+#side{width:168px;background:var(--panel);padding:10px 6px;overflow:auto;flex:none}
 #side h4{margin:8px 8px 4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .place{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .place:hover{background:var(--panel2)}
@@ -47,7 +47,9 @@ kbd{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line)
 #panes{flex:1;display:flex;min-width:0}
 
 .pane{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size;border-top:2px solid transparent;position:relative}
-.pane + .pane{border-left:1px solid var(--line)}
+.vsplit{width:7px;flex:none;cursor:col-resize;position:relative;z-index:5;margin:0 -3px;touch-action:none}
+.vsplit::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:var(--line);transition:background .12s,width .12s,left .12s}
+.vsplit:hover::after,.vsplit.drag::after{left:2px;width:3px;border-radius:2px;background:var(--accent)}
 .pane.active{border-top-color:var(--accent)}
 .nav,.bar2{display:flex;align-items:center;gap:6px;padding:7px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
 .pathbar{flex:1;min-width:60px;height:28px;position:relative}
@@ -169,6 +171,7 @@ mark{background:rgba(255,214,10,.35);color:inherit;border-radius:2px;padding:0}
 
 <div id="main">
   <div id="side"></div>
+  <div id="sideSplit" class="vsplit" title="Drag to resize · double-click to reset"></div>
   <div id="panes"></div>
 </div>
 
@@ -928,9 +931,33 @@ function wirePane(P) {
   rebuildMask(P); filterBadge(P);
 }
 
+/* ---------- resizable sidebar and panes ---------- */
+const SIZE = { side: 168, ratio: 0.5 };
+try { const z = JSON.parse(localStorage.getItem("fm-sizes") || "{}"); if (z.side >= 120 && z.side <= 520) SIZE.side = z.side; if (z.ratio >= 0.2 && z.ratio <= 0.8) SIZE.ratio = z.ratio; } catch {}
+const saveSizes = () => { try { localStorage.setItem("fm-sizes", JSON.stringify(SIZE)); } catch {} };
+function applyWidths() {
+  $("#side").style.width = SIZE.side + "px";
+  if (panes[0]) panes[0].el.style.flex = split ? `0 0 ${SIZE.ratio * 100}%` : "";
+}
+function dragSplitter(handle, onMove) {
+  handle.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault(); handle.setPointerCapture(ev.pointerId); handle.classList.add("drag"); document.body.style.cursor = "col-resize";
+    const mv = (e) => onMove(e.clientX);
+    const up = () => { handle.classList.remove("drag"); document.body.style.cursor = ""; handle.removeEventListener("pointermove", mv); handle.removeEventListener("pointerup", up); handle.removeEventListener("pointercancel", up); saveSizes(); };
+    handle.addEventListener("pointermove", mv); handle.addEventListener("pointerup", up); handle.addEventListener("pointercancel", up);
+  });
+}
+function initSplitters() {
+  dragSplitter($("#sideSplit"), (x) => { SIZE.side = Math.max(120, Math.min(520, Math.round(x - $("#side").getBoundingClientRect().left))); applyWidths(); });
+  $("#sideSplit").addEventListener("dblclick", () => { SIZE.side = 168; applyWidths(); saveSizes(); });
+  dragSplitter($("#paneSplit"), (x) => { const r = $("#panes").getBoundingClientRect(); SIZE.ratio = Math.max(0.2, Math.min(0.8, (x - r.left) / r.width)); applyWidths(); });
+  $("#paneSplit").addEventListener("dblclick", () => { SIZE.ratio = 0.5; applyWidths(); saveSizes(); });
+  applyWidths();
+}
+
 /* ---------- global buttons and keyboard ---------- */
 async function setSplit(on) {
-  split = on; panes[1].el.style.display = on ? "" : "none"; try { localStorage.setItem("fm-split", on ? "1" : "0"); } catch {}
+  split = on; panes[1].el.style.display = on ? "" : "none"; $("#paneSplit").style.display = on ? "" : "none"; applyWidths(); try { localStorage.setItem("fm-split", on ? "1" : "0"); } catch {}
   if (on) { for (const P of panes) { P.fopen = false; filterBadge(P); } if (!panes[1].cwd) { const d = panes[1].savedCwd && (await fs.exists(panes[1].savedCwd).catch(() => false)) ? panes[1].savedCwd : join(HOME, "Downloads"); await load(panes[1], (await fs.exists(d).catch(() => false)) ? d : HOME); } }
   else if (A === panes[1]) setActive(panes[0]);
   setActive(A);
@@ -994,7 +1021,10 @@ function showWelcome(text, btn, fn) { $("#wText").textContent = text; $("#wBtn")
 async function start() {
   $("#welcome").style.display = "none";
   if (!DEMO) { HOME = norm(await desktop.os.homedir()); desktop.app.dock.setIcon(drawIcon()).catch(() => {}); desktop.window.setOptions({ titleBarStyle: "hiddenInset", dragHeight: 44, width: 1280, height: 760, minWidth: 760, minHeight: 440 }).catch(() => {}); }
-  if (!panes.length) { panes.push(createPane(0), createPane(1)); panes[1].el.style.display = "none"; }
+  if (!panes.length) {
+    panes.push(createPane(0), createPane(1)); panes[1].el.style.display = "none";
+    const sp = document.createElement("div"); sp.id = "paneSplit"; sp.className = "vsplit"; sp.title = "Drag to resize · double-click to reset"; sp.style.display = "none"; panes[0].el.after(sp); initSplitters();
+  }
   await buildSide(); setActive(panes[0]);
   let first = HOME; try { const l = panes[0].savedCwd; if (l && (await fs.exists(l))) first = l; } catch {}
   await load(panes[0], first); updateTop();
