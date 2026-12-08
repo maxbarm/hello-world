@@ -326,7 +326,8 @@ if (osPlatform === "darwin" && !DEMO) $("#top").classList.add("mac");
 /* ---------- utilities ---------- */
 const norm = (p) => p.replace(/\\/g, "/");
 const join = (a, b) => (a.endsWith("/") ? a + b : a + "/" + b);
-const parentOf = (p) => { p = norm(p).replace(/\/+$/, ""); const i = p.lastIndexOf("/"); if (i <= 0) return /^[A-Za-z]:$/.test(p) ? p + "/" : "/"; const r = p.slice(0, i); return /^[A-Za-z]:$/.test(r) ? r + "/" : r; };
+const parentOf = (p) => { p = norm(p).replace(/\/+$/, ""); if (/^\/\/[^/]+(\/[^/]+)?$/.test(p)) return p;   // UNC root (\\server\share) has no parent we can list
+   const i = p.lastIndexOf("/"); if (i <= 0) return /^[A-Za-z]:$/.test(p) ? p + "/" : "/"; const r = p.slice(0, i); return /^[A-Za-z]:$/.test(r) ? r + "/" : r; };
 const baseOf = (p) => { p = norm(p).replace(/\/+$/, ""); return p.slice(p.lastIndexOf("/") + 1) || p; };
 const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
@@ -585,7 +586,13 @@ function refilter(P) { rebuildMask(P); filterBadge(P); if (needScan(P)) startSca
 
 /* ---------- path bar (breadcrumbs) ---------- */
 function crumbList(cwd) {
-  const parts = norm(cwd).split("/").filter(Boolean); const out = [];
+  const n = norm(cwd), out = [];
+  if (/^\/\/[^/]/.test(n)) {   // network path \\server\share\folder — keep the leading double slash
+    const u = n.slice(2).split("/").filter(Boolean); const server = u[0], share = u[1];
+    if (!share) return [["\\\\" + server, "//" + server]];
+    let acc = `//${server}/${share}`; out.push([`\\\\${server}\\${share}`, acc]); for (const x of u.slice(2)) { acc += "/" + x; out.push([x, acc]); } return out;
+  }
+  const parts = n.split("/").filter(Boolean);
   if (parts.length && /^[A-Za-z]:$/.test(parts[0])) { let acc = parts[0]; out.push([parts[0], parts[0] + "/"]); for (const x of parts.slice(1)) { acc += "/" + x; out.push([x, acc]); } }
   else { out.push(["/", "/"]); let acc = ""; for (const x of parts) { acc += "/" + x; out.push([x, acc]); } }
   return out;
