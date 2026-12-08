@@ -617,9 +617,37 @@ async function buildSide() {
   const h = document.createElement("h4"); h.textContent = "Places"; side.append(h);
   const add = (label, p) => { const d = document.createElement("div"); d.className = "place"; d.dataset.p = p; d.append(icon({ isDir: true }), document.createTextNode(label)); d.title = p; d.onclick = () => load(A, p); side.append(d); };
   for (const [label, rel] of defs) { const p = rel === HOME ? HOME : join(HOME, rel); if (rel === HOME || (await fs.exists(p).catch(() => false))) add(label, p); }
-  const h2 = document.createElement("h4"); h2.textContent = "Computer"; side.append(h2); add(isWin ? "Drive C:" : "Root /", isWin ? "C:/" : "/"); sidebarMark();
+  const h2 = document.createElement("h4"); h2.textContent = "Computer"; side.append(h2); add(isWin ? "Drive C:" : "Root /", isWin ? "C:/" : "/");
+  const box = document.createElement("div"); box.id = "pinnedBox"; side.prepend(box); PLACES = new Set([...side.querySelectorAll(".place")].map((d) => d.dataset.p.toLowerCase()));
+  sidebarMark(); if (isWin && !DEMO) { try { renderPinned(JSON.parse(localStorage.getItem("fm-pinned") || "null")); } catch {} refreshPinned(); }
 }
-function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", !!A && p.dataset.p === A.cwd)); }
+/* Windows Explorer: folders pinned to Quick access */
+let PLACES = new Set(), pinnedSig = "", pinnedAt = 0;
+const PINNED_PS = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8
+$sh=New-Object -ComObject Shell.Application
+$qa=$sh.Namespace('shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}')
+$out=@()
+foreach($i in $qa.Items()){ $pinned=$false; foreach($v in $i.Verbs()){ if(($v.Name -replace '&','') -match '^Unpin from Quick access$'){ $pinned=$true } }
+  $p=$i.Path; if($p -and $i.IsFolder -and ($p -match '^([A-Za-z]:|\\\\)')){ $out += [pscustomobject]@{name=$i.Name;path=$p;pinned=$pinned} } }
+ConvertTo-Json -InputObject @($out) -Compress`;
+async function refreshPinned() {
+  if (Date.now() - pinnedAt < 8000) return; pinnedAt = Date.now();
+  try {
+    const out = await Promise.race([run("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PINNED_PS]), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 20000))]);
+    const list = JSON.parse(out.trim() || "[]"); renderPinned(list); try { localStorage.setItem("fm-pinned", JSON.stringify(list)); } catch {}
+  } catch (x) { if (!$("#pinnedBox")?.children.length) console.warn("Quick access unavailable:", errMsg(x)); }
+}
+function renderPinned(list) {
+  const box = $("#pinnedBox"); if (!box || !Array.isArray(list)) return;
+  const pinned = list.filter((x) => x.pinned); const use = (pinned.length ? pinned : list).map((x) => ({ name: x.name, path: norm(x.path) })).filter((x) => !PLACES.has(x.path.toLowerCase()));
+  const sig = JSON.stringify([pinned.length > 0, use]); if (sig === pinnedSig) return; pinnedSig = sig; box.textContent = "";
+  if (!use.length) return;
+  const h = document.createElement("h4"); h.textContent = pinned.length ? "Pinned" : "Quick access"; box.append(h);
+  for (const x of use) { const d = document.createElement("div"); d.className = "place"; d.dataset.p = x.path; d.title = x.path; d.append(icon({ isDir: true }), document.createTextNode(x.name)); d.onclick = () => load(A, x.path); box.append(d); }
+  sidebarMark();
+}
+window.addEventListener("focus", () => { if (isWin && !DEMO) refreshPinned(); });
+function sidebarMark() { document.querySelectorAll(".place").forEach((p) => p.classList.toggle("cur", !!A && p.dataset.p.toLowerCase() === A.cwd.toLowerCase())); }
 
 /* ---------- dialogs ---------- */
 function ask({ title, text = "", input = null, ok = "OK", danger = false }) {
@@ -684,11 +712,11 @@ const ARC_EXT = new Set("zip tar gz tgz bz2 xz 7z rar".split(" "));
 function run(cmd, args, opts) {
   return new Promise((res, rej) => {
     if (!desktop?.childProcess) return rej(new Error("ENOSYS: running programs is unavailable"));
-    const c = desktop.childProcess.spawn(cmd, args, opts); let err = "", done = false;
+    const c = desktop.childProcess.spawn(cmd, args, opts); let err = "", out = "", done = false;
     const fin = (ok, v) => { if (done) return; done = true; ok ? res(v) : rej(v); };
-    c.stderr.on("data", (d) => { err += d; }); c.stdout.on("data", () => {});
+    c.stderr.on("data", (d) => { err += d; }); c.stdout.on("data", (d) => { out += d; });
     c.on("error", (x) => fin(false, new Error(/ENOENT/.test(String(x?.message)) ? `Program “${cmd}” not found` : errMsg(x))));
-    c.on("close", (code) => (code === 0 ? fin(true) : fin(false, new Error(err.trim().split("\n").slice(-2).join(" ") || "code " + code))));
+    c.on("close", (code) => (code === 0 ? fin(true, out) : fin(false, new Error(err.trim().split("\n").slice(-2).join(" ") || "code " + code))));
   });
 }
 function updateActs(P) {
